@@ -135,6 +135,39 @@ class LuaCompatTests(unittest.TestCase):
             self.assertIn("CFBuilding_CFBuilding_setup", patched)
             self.assertIn("__CF131_IN_CFSETUP", patched)
 
+    def test_warmup_solo_tail_hook_injection_and_recursion_guard(self) -> None:
+        sample = "--[==[\nNOTICE\n]==]\n--W3P\nlocal _g={}\nfunction main() end\n"
+        costs = {lc.rawcode_to_int("hkni"): (245, 60, 40, 1)}
+        patched_no_meta = lc.patch_war3map_lua(sample, costs)
+        patched_with_meta = lc.patch_war3map_lua(sample, costs, unit_meta={lc.rawcode_to_int("hkni"): 1})
+
+        for patched in (patched_no_meta, patched_with_meta):
+            self.assertIn("-- BEGIN WC3 1.31.1 SOLO & LOBBY-BOT WARMUP GUARD HOOK", patched)
+            self.assertIn("__CF131_MAIN_WARMUP_WRAPPED", patched)
+            self.assertIn("__cf131_installWarmupHooks()", patched)
+            self.assertIn("DraftController_DraftController_areAllPlayingReady", patched)
+            self.assertIn("DraftController_DraftController_autoPickAiAndAway", patched)
+            # Runs post-main() so Wurst Bn/Lm vtables are already populated
+            self.assertLess(patched.index("function main()"), patched.index("__CF131_MAIN_WARMUP_WRAPPED"))
+            # Excludes NewPerks_WarmupTimeoutWrapper when resolving rawCn and delegates to rawCn
+            self.assertIn("NewPerks_WarmupTimeoutOrig ~= NewPerks_WarmupTimeoutWrapper", patched)
+            self.assertIn("Cn ~= NewPerks_WarmupTimeoutWrapper", patched)
+            self.assertIn("Bn.FDf ~= NewPerks_WarmupTimeoutWrapper", patched)
+            self.assertIn("return rawCn(self, cb)", patched)
+            self.assertNotIn("return origCn(self, cb)", patched)
+            # Updates NewPerks_WarmupTimeoutOrig instead of overwriting _h[cnKey] when NewPerks wrapper is active
+            self.assertIn(
+                'if type(NewPerks_WarmupTimeoutWrapper) == "function" and _h[cnKey] == NewPerks_WarmupTimeoutWrapper then\n'
+                '            NewPerks_WarmupTimeoutOrig = wrappedCn\n'
+                '        else\n'
+                '            _h[cnKey] = wrappedCn\n'
+                '        end',
+                patched,
+            )
+            # Patches both Bn and Lm vtables
+            self.assertIn("__CF131_BN_PATCHED = bnCount", patched)
+            self.assertIn("__CF131_LM_PATCHED = lmCount", patched)
+
     def test_real_base_map_lua_and_costs(self) -> None:
         paths = load_paths()
         if not paths.base_map.is_file():

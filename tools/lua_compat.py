@@ -531,6 +531,165 @@ end
 -- END WC3 1.31.1 CFBUILDING FAST SETUP HOOK
 """
 
+WARMUP_SOLO_TAIL_HOOK = """
+-- BEGIN WC3 1.31.1 SOLO & LOBBY-BOT WARMUP GUARD HOOK
+__CF131_BN_PATCHED = __CF131_BN_PATCHED or 0
+__CF131_LM_PATCHED = __CF131_LM_PATCHED or 0
+local function __cf131_installWarmupHooks()
+    if type(_h) ~= "table" or __CF131_WARMUP_HOOKED then return end
+    __CF131_WARMUP_HOOKED = true
+    local bnCount = 0
+    local lmCount = 0
+    local function __cf131_isHumanPlaying(p)
+        return p ~= nil
+            and GetPlayerSlotState(p) == PLAYER_SLOT_STATE_PLAYING
+            and GetPlayerController(p) == MAP_CONTROL_USER
+    end
+
+    local readyKey = "DraftController_DraftController_areAllPlayingReady"
+    local origReady = _h[readyKey]
+    if type(origReady) == "function" then
+        local function wrappedReady(ctrl)
+            if ctrl == nil or ctrl.Yrc == nil or Player == nil then
+                return origReady(ctrl)
+            end
+            for pid = 0, 11 do
+                local p = Player(pid)
+                if __cf131_isHumanPlaying(p) then
+                    local inTeam = (M5 ~= nil and IsPlayerInForce(p, M5))
+                        or (L5 ~= nil and IsPlayerInForce(p, L5))
+                    if inTeam then
+                        local ready = _h["booleanFromIndex"](_h["intEnsure"](
+                            _h["HashMap_HashMap_get"](ctrl.Yrc, pid)))
+                        local isAi = type(N4) == "table" and _h["boolEnsure"](N4[pid])
+                        if (not ready) and (not isAi) then
+                            return false
+                        end
+                    end
+                end
+            end
+            return true
+        end
+        _h[readyKey] = wrappedReady
+        if type(Lm) == "table" then
+            for k, v in pairs(Lm) do
+                if v == origReady then
+                    Lm[k] = wrappedReady
+                    lmCount = lmCount + 1
+                end
+            end
+        end
+    end
+
+    local cnKey = "CallbackPeriodic_doPeriodically_DraftController_DraftData_call_doPeriodically_DraftController_DraftData"
+    local origCn = _h[cnKey]
+    local rawCn = nil
+    if type(NewPerks_WarmupTimeoutOrig) == "function" and NewPerks_WarmupTimeoutOrig ~= NewPerks_WarmupTimeoutWrapper then
+        rawCn = NewPerks_WarmupTimeoutOrig
+    elseif type(Cn) == "function" and Cn ~= NewPerks_WarmupTimeoutWrapper then
+        rawCn = Cn
+    elseif type(Bn) == "table" and type(Bn.FDf) == "function" and Bn.FDf ~= NewPerks_WarmupTimeoutWrapper then
+        rawCn = Bn.FDf
+    elseif type(origCn) == "function" and origCn ~= NewPerks_WarmupTimeoutWrapper then
+        rawCn = origCn
+    end
+    if type(rawCn) == "function" then
+        local function wrappedCn(self, cb)
+            if self ~= nil and self.jFb ~= nil and (self.jFb.Wrc or 0) <= 1 then
+                local humanCount = 0
+                local soloHuman = nil
+                if Player ~= nil then
+                    for pid = 0, 11 do
+                        local p = Player(pid)
+                        if __cf131_isHumanPlaying(p) then
+                            humanCount = humanCount + 1
+                            soloHuman = p
+                        end
+                    end
+                end
+                if humanCount <= 1 then
+                    local ctrl = self.jFb
+                    local wnKey = "OnWarmupReady_onWarmupReady_DraftController_DraftData_call_onWarmupReady_DraftController_DraftData"
+                    if soloHuman ~= nil and type(_h[wnKey]) == "function" then
+                        pcall(_h[wnKey], {jFb = ctrl}, soloHuman)
+                    end
+                    if ctrl.Xrc ~= nil then
+                        if type(_h["DraftController_DraftController_stopWarmup"]) == "function" then
+                            pcall(_h["DraftController_DraftController_stopWarmup"], ctrl)
+                        end
+                        if type(_h["DraftController_DraftController_beginRound"]) == "function" then
+                            pcall(_h["DraftController_DraftController_beginRound"], ctrl)
+                        end
+                    end
+                    return
+                end
+            end
+            return rawCn(self, cb)
+        end
+        if type(Bn) == "table" then
+            for k, v in pairs(Bn) do
+                if v == rawCn or (origCn ~= nil and v == origCn) then
+                    Bn[k] = wrappedCn
+                    bnCount = bnCount + 1
+                end
+            end
+        end
+        if type(NewPerks_WarmupTimeoutWrapper) == "function" and _h[cnKey] == NewPerks_WarmupTimeoutWrapper then
+            NewPerks_WarmupTimeoutOrig = wrappedCn
+        else
+            _h[cnKey] = wrappedCn
+        end
+    end
+
+    local apKey = "DraftController_DraftController_autoPickAiAndAway"
+    local origAutoPick = _h[apKey]
+    if type(origAutoPick) == "function" then
+        local function wrappedAutoPick(ctrl)
+            local r = origAutoPick(ctrl)
+            if ctrl ~= nil and ctrl.Lrc ~= nil
+               and type(_h["DraftController_DraftController_getStateFor"]) == "function"
+               and type(_h["DraftController_DraftController_requestPick"]) == "function"
+               and Player ~= nil and GetRandomInt ~= nil then
+                local getSt = _h["DraftController_DraftController_getStateFor"]
+                local reqPick = _h["DraftController_DraftController_requestPick"]
+                for pid = 0, 11 do
+                    local p = Player(pid)
+                    if p ~= nil and not __cf131_isHumanPlaying(p) then
+                        local st = getSt(ctrl, p)
+                        if st ~= nil and not st.puc then
+                            reqPick(ctrl, p, GetRandomInt(1, 2))
+                        end
+                    end
+                end
+            end
+            return r
+        end
+        _h[apKey] = wrappedAutoPick
+        if type(Lm) == "table" then
+            for k, v in pairs(Lm) do
+                if v == origAutoPick then
+                    Lm[k] = wrappedAutoPick
+                    lmCount = lmCount + 1
+                end
+            end
+        end
+    end
+    __CF131_BN_PATCHED = bnCount
+    __CF131_LM_PATCHED = lmCount
+end
+if type(main) == "function" and not __CF131_MAIN_WARMUP_WRAPPED then
+    __CF131_MAIN_WARMUP_WRAPPED = true
+    local __cf131_orig_main_w = main
+    function main()
+        __cf131_orig_main_w()
+        __cf131_installWarmupHooks()
+    end
+else
+    __cf131_installWarmupHooks()
+end
+-- END WC3 1.31.1 SOLO & LOBBY-BOT WARMUP GUARD HOOK
+"""
+
 
 def patch_war3map_lua(
     lua_text: str,
@@ -559,4 +718,5 @@ def patch_war3map_lua(
         patched = patched.replace(old_g, new_g, 1)
     if unit_meta:
         patched = patched.rstrip("\n") + "\n" + CFSETUP_TAIL_HOOK.lstrip("\n")
+    patched = patched.rstrip("\n") + "\n" + WARMUP_SOLO_TAIL_HOOK.lstrip("\n")
     return patched

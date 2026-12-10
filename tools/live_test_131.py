@@ -30,6 +30,7 @@ PHASE_MARKERS = [
     "phase_main_done.txt",
     "phase_t0.txt",
     "phase_t2.txt",
+    "phase_send_chat.txt",
 ]
 SHOT_MARKERS = [
     ("shot_early.txt", "cf_early.png"),
@@ -194,14 +195,33 @@ do
         chat_msgs = {},
         sample_frames = {},
         tagged_frames = {},
+        pick_btns = {},
+        events = {},
         cu_count_main = 0,
         cu_post = 0,
         in_main = false,
         main_ok = false,
         main_err = "",
         frame_boxed_ok = false,
+        remove_player_calls = 0,
+        victory_dialog_calls = 0,
+        defeat_dialog_calls = 0,
+        set_ctrl_calls = 0,
+        sleep_enter = 0,
+        sleep_return = 0,
+        leave_events = 0,
+        skip_clicked = false,
+        picks_clicked = 0,
+        chat_fallback_used = false,
+        round_started_at = nil,
     }
     __CF_LIVE_PROBE = __probe
+
+    function __probe.log_evt(tag, msg)
+        if #__probe.events < 60 then
+            __probe.events[#__probe.events + 1] = tag .. ": " .. tostring(msg)
+        end
+    end
 
     function __probe.record_err(where, err)
         if #__probe.errors < 30 then
@@ -329,8 +349,17 @@ do
                 __probe.ready_btn = frame
             elseif s == "Custom Mode" and __probe.custom_btn == nil then
                 __probe.custom_btn = frame
-            elseif s == "Pick" and __probe.pick_btn == nil then
-                __probe.pick_btn = frame
+            elseif s == "Pick" then
+                if __probe.pick_btn == nil then
+                    __probe.pick_btn = frame
+                end
+                local seen = false
+                for _, f in ipairs(__probe.pick_btns) do
+                    if f == frame then seen = true; break end
+                end
+                if not seen then
+                    __probe.pick_btns[#__probe.pick_btns + 1] = frame
+                end
             end
             if s ~= "" and #__probe.tagged_frames < 50 then
                 if string.find(s, "Single Player", 1, true)
@@ -384,7 +413,7 @@ do
         local __orig_DTTTP = DisplayTimedTextToPlayer
         function DisplayTimedTextToPlayer(p, x, y, dur, msg)
             local s = tostring(msg)
-            if s ~= "" and #__probe.chat_msgs < 30 then
+            if s ~= "" and #__probe.chat_msgs < 60 then
                 __probe.chat_msgs[#__probe.chat_msgs + 1] = s
             end
             if string.find(string.lower(s), "lua .* error") then
@@ -398,10 +427,52 @@ do
         local __orig_DTTP = DisplayTextToPlayer
         function DisplayTextToPlayer(p, x, y, msg)
             local s = tostring(msg)
-            if s ~= "" and #__probe.chat_msgs < 30 then
+            if s ~= "" and #__probe.chat_msgs < 60 then
                 __probe.chat_msgs[#__probe.chat_msgs + 1] = s
             end
             return __orig_DTTP(p, x, y, msg)
+        end
+    end
+
+    if TriggerSleepAction ~= nil then
+        local __orig_TSA = TriggerSleepAction
+        function TriggerSleepAction(dur)
+            __probe.sleep_enter = __probe.sleep_enter + 1
+            local tb = debug and debug.traceback and debug.traceback("TSA(" .. tostring(dur) .. ")", 2) or ""
+            local r1, r2 = __orig_TSA(dur)
+            __probe.sleep_return = __probe.sleep_return + 1
+            __probe.log_evt("TSA_ret", tostring(dur) .. " " .. string.gsub(tb, "[\r\n]", " | "):sub(1, 120))
+            return r1, r2
+        end
+    end
+
+    if SetPlayerController ~= nil then
+        local __orig_SPC = SetPlayerController
+        function SetPlayerController(p, ctrl)
+            __probe.set_ctrl_calls = __probe.set_ctrl_calls + 1
+            local pid = (p ~= nil and GetPlayerId) and GetPlayerId(p) or -1
+            __probe.log_evt("SetCtrl", "P" .. tostring(pid) .. "=" .. tostring(ctrl))
+            return __orig_SPC(p, ctrl)
+        end
+    end
+
+    if RemovePlayer ~= nil then
+        local __orig_RP = RemovePlayer
+        function RemovePlayer(p, res)
+            __probe.remove_player_calls = __probe.remove_player_calls + 1
+            local pid = (p ~= nil and GetPlayerId) and GetPlayerId(p) or -1
+            local tb = debug and debug.traceback and debug.traceback("", 2) or ""
+            __probe.log_evt("RemovePlayer", "P" .. tostring(pid) .. " res=" .. tostring(res) .. " " .. string.gsub(tb, "[\r\n]", " | "):sub(1, 140))
+            return __orig_RP(p, res)
+        end
+    end
+
+    if EndGame ~= nil then
+        local __orig_EG = EndGame
+        function EndGame(doScore)
+            local tb = debug and debug.traceback and debug.traceback("", 2) or ""
+            __probe.log_evt("EndGame", tostring(doScore) .. " " .. string.gsub(tb, "[\r\n]", " | "):sub(1, 140))
+            return __orig_EG(doScore)
         end
     end
 end
@@ -419,7 +490,7 @@ do
             local __orig_BJDebugMsg = BJDebugMsg
             function BJDebugMsg(msg)
                 local s = tostring(msg)
-                if #__probe.debug_msgs < 30 then
+                if #__probe.debug_msgs < 60 then
                     __probe.debug_msgs[#__probe.debug_msgs + 1] = s
                 end
                 local low = string.lower(s)
@@ -427,6 +498,32 @@ do
                     __probe.record_err("BJDebugMsg", s)
                 end
                 return __orig_BJDebugMsg(msg)
+            end
+        end
+        if CustomVictoryDialogBJ ~= nil then
+            local __orig_CV = CustomVictoryDialogBJ
+            function CustomVictoryDialogBJ(p)
+                __probe.victory_dialog_calls = __probe.victory_dialog_calls + 1
+                local pid = (p ~= nil and GetPlayerId) and GetPlayerId(p) or -1
+                __probe.log_evt("CustomVictory", "P" .. tostring(pid))
+                return __orig_CV(p)
+            end
+        end
+        if CustomDefeatDialogBJ ~= nil then
+            local __orig_CD = CustomDefeatDialogBJ
+            function CustomDefeatDialogBJ(p, msg)
+                __probe.defeat_dialog_calls = __probe.defeat_dialog_calls + 1
+                local pid = (p ~= nil and GetPlayerId) and GetPlayerId(p) or -1
+                __probe.log_evt("CustomDefeat", "P" .. tostring(pid) .. " " .. tostring(msg))
+                return __orig_CD(p, msg)
+            end
+        end
+        if DisplayTimedTextFromPlayer ~= nil then
+            local __orig_DTTFP = DisplayTimedTextFromPlayer
+            function DisplayTimedTextFromPlayer(p, x, y, dur, msg)
+                local pid = (p ~= nil and GetPlayerId) and GetPlayerId(p) or -1
+                __probe.log_evt("TextFromP" .. tostring(pid), tostring(msg))
+                return __orig_DTTFP(p, x, y, dur, msg)
             end
         end
         __probe.marker("phase_main_start.txt")
@@ -443,6 +540,28 @@ do
         end
         __probe.marker("phase_main_done.txt")
 
+        -- Register our own EVENT_PLAYER_LEAVE listener to catch engine-level leaves.
+        if CreateTrigger ~= nil and TriggerRegisterPlayerEvent ~= nil and EVENT_PLAYER_LEAVE ~= nil then
+            local lt = CreateTrigger()
+            for pid = 0, 23 do
+                TriggerRegisterPlayerEvent(lt, Player(pid), EVENT_PLAYER_LEAVE)
+            end
+            TriggerAddAction(lt, function()
+                __probe.leave_events = __probe.leave_events + 1
+                local lp = GetTriggerPlayer()
+                local lpid = (lp ~= nil and GetPlayerId) and GetPlayerId(lp) or -1
+                __probe.log_evt("LeaveEvt", "P" .. tostring(lpid))
+            end)
+        end
+
+        local function snap_forces()
+            local w = (M5 ~= nil and CountPlayersInForceBJ) and CountPlayersInForceBJ(M5) or -1
+            local e = (L5 ~= nil and CountPlayersInForceBJ) and CountPlayersInForceBJ(L5) or -1
+            local q = (Edb ~= nil and CountPlayersInForceBJ) and CountPlayersInForceBJ(Edb) or -1
+            return string.format("blb=%s bcb=%s dcb=%s hcb=%s leb=%s W=%d E=%d Q=%d",
+                tostring(blb), tostring(bcb), tostring(dcb), tostring(hcb), tostring(leb), w, e, q)
+        end
+
         local __ts = __probe.orig_TimerStart or TimerStart
         local t0 = CreateTimer()
         __ts(t0, 0.0, false, function()
@@ -451,9 +570,15 @@ do
         end)
 
         local elapsed = 0
+        local last_sig = ""
+        local picked_round = -1
         local t = CreateTimer()
         __ts(t, 1.0, true, function()
             elapsed = elapsed + 1
+            if ((hcb or 0) >= 1 or dcb) and __probe.round_started_at == nil then
+                __probe.round_started_at = elapsed
+                __probe.log_evt("round_start", "t=" .. elapsed .. " " .. snap_forces())
+            end
             if elapsed == 1 then
                 local ui = BlzGetOriginFrame(ORIGIN_FRAME_GAME_UI, 0)
                 if ui ~= nil then
@@ -465,22 +590,116 @@ do
                 end
             elseif elapsed == 2 then
                 __probe.marker("phase_t2.txt")
-            elseif elapsed == 5 then
-                if __probe.ready_btn ~= nil and BlzFrameClick ~= nil then
+                __probe.log_evt("t2", snap_forces() .. " sp=" .. tostring(bj_isSinglePlayer))
+            elseif elapsed == 3 then
+                if __probe.custom_btn ~= nil and BlzFrameClick ~= nil then
+                    pcall(BlzFrameClick, __probe.custom_btn)
+                    __probe.custom_clicked = true
+                    __probe.log_evt("t3", "clicked Custom Mode")
+                end
+                __probe.log_evt("t3_pre", snap_forces() .. " BestOfN=" .. tostring(NewPerks_BestOfN))
+                __probe.marker("phase_send_chat.txt")
+            elseif elapsed == 6 then
+                if {{WARMUP_TIMEOUT_MODE}} then
+                    if Mgb ~= nil then
+                        Mgb.Wrc = 2
+                        __probe.log_evt("t6_timeout_arm", "set Mgb.Wrc=2 without clicking I'm ready")
+                    end
+                else
+                    local ecnt = (L5 ~= nil and CountPlayersInForceBJ) and CountPlayersInForceBJ(L5) or 0
+                    __probe.log_evt("t6_post_chat", string.format("%s BestOfN=%s FillDone=%s Mgb=%s",
+                        snap_forces(), tostring(NewPerks_BestOfN), tostring(NewPerks_FillPoolDone), tostring(Mgb ~= nil)))
+                    if ecnt == 0 then
+                        __probe.chat_fallback_used = true
+                        if type(_h) == "table" and type(_h["ModeParser_parseMode"]) == "function" then
+                            pcall(_h["ModeParser_parseMode"], "-rr2-fill1")
+                        elseif type(uz) == "function" then
+                            pcall(uz, Player(0), 1)
+                        end
+                        if Mgb ~= nil and type(_h) == "table" and type(_h["DraftController_DraftController_addPlayer"]) == "function" then
+                            pcall(_h["DraftController_DraftController_addPlayer"], Mgb, Player(6), L5)
+                        end
+                        __probe.log_evt("t6_fallback", snap_forces())
+                    end
+                end
+            elseif elapsed == 7 then
+                if (not {{WARMUP_TIMEOUT_MODE}}) and __probe.ready_btn ~= nil and BlzFrameClick ~= nil then
                     pcall(BlzFrameClick, __probe.ready_btn)
                     __probe.ready_clicked = true
+                    __probe.log_evt("t7", "clicked I'm ready | ban=" .. tostring(NewPerks_BanPhase))
                 end
-            elseif elapsed >= 10 then
+            elseif elapsed == 9 then
+                if (not {{WARMUP_TIMEOUT_MODE}}) and NewPerks_BanPhase == "VOTE" and type(NewPerks_BanVote) == "table" and NewPerks_BanVote.skip ~= nil then
+                    local sk = NewPerks_BanVote.skip
+                    local _, vis = pcall(BlzFrameIsVisible, sk)
+                    local _, w = pcall(BlzFrameGetWidth, sk)
+                    local _, h = pcall(BlzFrameGetHeight, sk)
+                    __probe.log_evt("t9_vote_skip", string.format("vis=%s w=%.3f h=%.3f", tostring(vis), tonumber(w) or -1, tonumber(h) or -1))
+                    if BlzFrameClick ~= nil then
+                        pcall(BlzFrameClick, sk)
+                        __probe.skip_clicked = true
+                    end
+                end
+            elseif elapsed == 10 then
+                if (not {{WARMUP_TIMEOUT_MODE}}) and NewPerks_BanPhase == "VOTE" then
+                    __probe.log_evt("t10_vote_stuck", "BlzFrameClick(skip) did not finalize; invoking NewPerks_BanVoteCast(0, SKIP)")
+                    if type(NewPerks_BanVoteCast) == "function" then
+                        pcall(NewPerks_BanVoteCast, 0, "SKIP")
+                    end
+                end
+            end
+
+            if (not {{WARMUP_TIMEOUT_MODE}}) and elapsed >= 11 and (hcb or 0) == 0 and Mgb ~= nil then
+                local sig = string.format("nrc=%s/%s ban=%s",
+                    tostring(Mgb.Nrc), tostring(Mgb.Orc), tostring(NewPerks_BanPhase))
+                if sig ~= last_sig then
+                    last_sig = sig
+                    __probe.log_evt("t" .. elapsed .. "_draft", sig .. " prc=" .. tostring(Mgb.Prc))
+                end
+                local nrc = tonumber(Mgb.Nrc) or 0
+                local orc = tonumber(Mgb.Orc) or 6
+                local prc = tonumber(Mgb.Prc) or 20
+                if nrc >= 1 and nrc <= orc and prc <= 18 and picked_round ~= nrc then
+                    local clicked_any = false
+                    for _, pb in ipairs(__probe.pick_btns) do
+                        local _, vis = pcall(BlzFrameIsVisible, pb)
+                        if vis and BlzFrameClick ~= nil then
+                            pcall(BlzFrameClick, pb)
+                            __probe.pick_clicked = true
+                            __probe.picks_clicked = __probe.picks_clicked + 1
+                            picked_round = nrc
+                            clicked_any = true
+                            __probe.log_evt("t" .. elapsed .. "_pick", "clicked Pick nrc=" .. tostring(nrc) .. " prc=" .. tostring(prc))
+                            break
+                        end
+                    end
+                    if not clicked_any and elapsed >= 12 then
+                        __probe.log_evt("t" .. elapsed .. "_nopick", "no visible Pick button for nrc=" .. tostring(nrc) .. " cnt=" .. #__probe.pick_btns)
+                    end
+                end
+            end
+
+            local done = ({{WARMUP_TIMEOUT_MODE}} and elapsed >= 14)
+                or ((__probe.round_started_at ~= nil) and elapsed >= __probe.round_started_at + 25)
+                or elapsed >= 150
+            if done then
                 PauseTimer(t)
                 DestroyTimer(t)
                 local g = CreateGroup()
                 GroupEnumUnitsInRect(g, bj_mapInitialPlayableArea, nil)
                 local total_units = 0
                 local alive_units = 0
+                local p0_units = 0
+                local p6_units = 0
                 ForGroup(g, function()
+                    local u = GetEnumUnit()
                     total_units = total_units + 1
-                    if UnitAlive(GetEnumUnit()) then
+                    if UnitAlive(u) then
                         alive_units = alive_units + 1
+                        local ow = GetOwningPlayer(u)
+                        local op = ow and GetPlayerId(ow) or -1
+                        if op == 0 then p0_units = p0_units + 1
+                        elseif op == 6 then p6_units = p6_units + 1 end
                     end
                 end)
                 DestroyGroup(g)
@@ -589,12 +808,151 @@ do
                         i, hid, tostring(vis), tonumber(w) or -1, tonumber(h) or -1,
                         pname, string.gsub(tf.tag, "[\r\n\"]", " "):sub(1, 35)))
                 end
+                local check_syms = {
+                    "BlzBitAnd", "BlzBitOr", "BlzChangeMinimapTerrainTex", "BlzConvertColor",
+                    "BlzCreateFrame", "BlzCreateFrameByType", "BlzCreateSimpleFrame",
+                    "BlzDisplayChatMessage", "BlzEndUnitAbilityCooldown", "BlzForceHasPlayer",
+                    "BlzFrameAddText", "BlzFrameClearAllPoints", "BlzFrameGetChild",
+                    "BlzFrameGetChildrenCount", "BlzFrameGetEnable", "BlzFrameGetHeight",
+                    "BlzFrameGetText", "BlzFrameGetWidth", "BlzFrameIsVisible",
+                    "BlzFrameSetAbsPoint", "BlzFrameSetAllPoints", "BlzFrameSetAlpha",
+                    "BlzFrameSetEnable", "BlzFrameSetFocus", "BlzFrameSetLevel",
+                    "BlzFrameSetParent", "BlzFrameSetPoint", "BlzFrameSetScale",
+                    "BlzFrameSetSize", "BlzFrameSetText", "BlzFrameSetTextAlignment",
+                    "BlzFrameSetTextColor", "BlzFrameSetTexture", "BlzFrameSetTooltip",
+                    "BlzFrameSetValue", "BlzFrameSetVertexColor", "BlzFrameSetVisible",
+                    "BlzGetAbilityExtendedTooltip", "BlzGetAbilityIcon",
+                    "BlzGetAbilityRealLevelField", "BlzGetAbilityTooltip",
+                    "BlzGetEventAttackType", "BlzGetEventDamageTarget", "BlzGetEventDamageType",
+                    "BlzGetEventIsAttack", "BlzGetEventWeaponType", "BlzGetFrameByName",
+                    "BlzGetOriginFrame", "BlzGetTriggerFrame", "BlzGetTriggerFrameEvent",
+                    "BlzGetTriggerFrameValue", "BlzGetTriggerPlayerIsKeyDown",
+                    "BlzGetTriggerPlayerKey", "BlzGetTriggerPlayerMetaKey",
+                    "BlzGetTriggerSyncData", "BlzGetTriggerSyncPrefix", "BlzGetUnitAbility",
+                    "BlzGetUnitAbilityCooldown", "BlzGetUnitAbilityCooldownRemaining",
+                    "BlzGetUnitAbilityManaCost", "BlzGetUnitArmor", "BlzGetUnitAttackCooldown",
+                    "BlzGetUnitBaseDamage", "BlzGetUnitCollisionSize", "BlzGetUnitDiceNumber",
+                    "BlzGetUnitDiceSides", "BlzGetUnitGoldCost", "BlzGetUnitIntegerField",
+                    "BlzGetUnitMaxHP", "BlzGetUnitMaxMana", "BlzGetUnitRealField",
+                    "BlzGetUnitWeaponBooleanField", "BlzGetUnitWeaponIntegerField",
+                    "BlzGetUnitWeaponRealField", "BlzGetUnitWeaponStringField", "BlzGetUnitZ",
+                    "BlzGroupAddGroupFast", "BlzGroupGetSize", "BlzGroupRemoveGroupFast",
+                    "BlzGroupUnitAt", "BlzHideOriginFrames", "BlzIsUnitInvulnerable",
+                    "BlzLoadTOCFile", "BlzPauseUnitEx", "BlzPlaySpecialEffect",
+                    "BlzQueueImmediateOrderById", "BlzQueuePointOrderById",
+                    "BlzQueueTargetOrderById", "BlzSendSyncData",
+                    "BlzSetAbilityExtendedTooltip", "BlzSetAbilityIcon", "BlzSetAbilityPosX",
+                    "BlzSetAbilityPosY", "BlzSetAbilityRealLevelField", "BlzSetAbilityTooltip",
+                    "BlzSetEventAttackType", "BlzSetEventDamage", "BlzSetEventDamageType",
+                    "BlzSetEventWeaponType", "BlzSetItemExtendedTooltip",
+                    "BlzSetSpecialEffectAlpha", "BlzSetSpecialEffectColor",
+                    "BlzSetSpecialEffectColorByPlayer", "BlzSetSpecialEffectOrientation",
+                    "BlzSetSpecialEffectScale", "BlzSetSpecialEffectX", "BlzSetSpecialEffectY",
+                    "BlzSetSpecialEffectYaw", "BlzSetSpecialEffectZ",
+                    "BlzSetUnitAbilityCooldown", "BlzSetUnitArmor", "BlzSetUnitAttackCooldown",
+                    "BlzSetUnitBaseDamage", "BlzSetUnitDiceNumber", "BlzSetUnitDiceSides",
+                    "BlzSetUnitIntegerField", "BlzSetUnitMaxHP", "BlzSetUnitMaxMana",
+                    "BlzSetUnitName", "BlzSetUnitRealField", "BlzSetUnitWeaponBooleanField",
+                    "BlzSetUnitWeaponIntegerField", "BlzSetUnitWeaponRealField",
+                    "BlzSetUnitWeaponStringField", "BlzSpecialEffectAddSubAnimation",
+                    "BlzSpecialEffectClearSubAnimations", "BlzStartUnitAbilityCooldown",
+                    "BlzTriggerRegisterFrameEvent", "BlzTriggerRegisterPlayerSyncEvent",
+                    "BlzUnitClearOrders", "BlzUnitDisableAbility", "BlzUnitHideAbility",
+                    "MathRound", "UnitAlive", "SetPlayerAllianceStateAllyBJ",
+                }
+                local missing_nats = {}
+                for _, sn in ipairs(check_syms) do
+                    if _G[sn] == nil then
+                        missing_nats[#missing_nats + 1] = sn
+                    end
+                end
+
+                local slot_parts = {}
+                for pid = 0, 11 do
+                    local pl = Player(pid)
+                    local st = GetPlayerSlotState(pl)
+                    local ct = GetPlayerController(pl)
+                    local st_s = (st == PLAYER_SLOT_STATE_PLAYING and "P") or (st == PLAYER_SLOT_STATE_EMPTY and "E") or (st == PLAYER_SLOT_STATE_LEFT and "L") or "?"
+                    local ct_s = (ct == MAP_CONTROL_USER and "U") or (ct == MAP_CONTROL_COMPUTER and "C") or tostring(ct)
+                    local in_w = (M5 ~= nil and IsPlayerInForce(pl, M5)) and "W" or ""
+                    local in_e = (L5 ~= nil and IsPlayerInForce(pl, L5)) and "E" or ""
+                    local in_q = (Edb ~= nil and IsPlayerInForce(pl, Edb)) and "Q" or ""
+                    slot_parts[#slot_parts + 1] = string.format("%d:%s/%s/%s%s%s", pid, st_s, ct_s, in_w, in_e, in_q)
+                end
+
+                local function fmt_u(u)
+                    if u == nil then return "nil" end
+                    local tid = GetUnitTypeId(u)
+                    local ow = GetOwningPlayer(u)
+                    local op = ow and GetPlayerId(ow) or -1
+                    return string.format("tid=%d,p=%d,alive=%s,hp=%.0f", tid, op, tostring(UnitAlive(u)), tonumber(GetWidgetLife(u)) or -1)
+                end
+                local cw = (type(ldb) == "table") and fmt_u(ldb[0]) or "no_ldb"
+                local ce = (type(ldb) == "table") and fmt_u(ldb[1]) or "no_ldb"
+                local bld_parts = {}
+                if type(C9) == "table" then
+                    for pid = 0, 11 do
+                        if C9[pid] ~= nil then
+                            bld_parts[#bld_parts + 1] = "P" .. pid .. "(" .. fmt_u(C9[pid]) .. ")"
+                        end
+                    end
+                end
+                local ai_cnt = 0
+                local n4_cnt = 0
+                for pid = 0, 11 do
+                    if type(shb) == "table" and shb[pid] ~= nil then ai_cnt = ai_cnt + 1 end
+                    if type(N4) == "table" and N4[pid] then n4_cnt = n4_cnt + 1 end
+                end
+
                 for i, m in ipairs(__probe.debug_msgs) do
                     Preload("dbg_" .. i .. "=" .. string.gsub(m, "[\r\n\"]", " "):sub(1, 140))
                 end
                 for i, m in ipairs(__probe.chat_msgs) do
                     Preload("chat_" .. i .. "=" .. string.gsub(m, "[\r\n\"]", " "):sub(1, 140))
                 end
+                for i, ev in ipairs(__probe.events) do
+                    Preload("evt_" .. i .. "=" .. string.gsub(ev, "[\r\n\"]", " "):sub(1, 160))
+                end
+                Preload("missing_natives=" .. table.concat(missing_nats, ","))
+                Preload("slots=" .. table.concat(slot_parts, " "))
+                Preload("round_state=" .. string.format("hcb=%s,bcb=%s,dcb=%s,leb=%s,blb=%s,tnb=%s,Deb=%s,BestOfN=%s,RoundPhase=%s,BanPhase=%s,MgbXrc=%s",
+                    tostring(hcb), tostring(bcb), tostring(dcb), tostring(leb), tostring(blb), tostring(tnb), tostring(Deb), tostring(NewPerks_BestOfN), tostring(NewPerks_RoundPhase), tostring(NewPerks_BanPhase), tostring(Mgb ~= nil and Mgb.Xrc ~= nil)))
+                Preload("counts=" .. string.format("W=%s,E=%s,Q=%s,ai=%d,n4=%d,p0u=%d,p6u=%d",
+                    tostring(M5 and CountPlayersInForceBJ(M5)), tostring(L5 and CountPlayersInForceBJ(L5)), tostring(Edb and CountPlayersInForceBJ(Edb)), ai_cnt, n4_cnt, p0_units, p6_units))
+                Preload("chat_ui=" .. string.format("fallback=%s,skip_clicked=%s,picks_clicked=%d",
+                    tostring(__probe.chat_fallback_used), tostring(__probe.skip_clicked), __probe.picks_clicked))
+                Preload("castle_west=" .. cw)
+                Preload("castle_east=" .. ce)
+                Preload("builders=" .. table.concat(bld_parts, ";"))
+                Preload("guard_calls=" .. string.format("rm=%d,vic=%d,def=%d,ctrl=%d,leave=%d,slpE=%d,slpR=%d",
+                    __probe.remove_player_calls, __probe.victory_dialog_calls, __probe.defeat_dialog_calls,
+                    __probe.set_ctrl_calls, __probe.leave_events, __probe.sleep_enter, __probe.sleep_return))
+                local ai6_diag = "nil"
+                if type(shb) == "table" and shb[6] ~= nil then
+                    local ex = shb[6]
+                    local st = ex.Wxb and ex.Wxb.xAb or nil
+                    local fsm = "other"
+                    if st == nil then fsm = "nil"
+                    elseif st == Ahb then fsm = "FindBuilder"
+                    elseif st == kjb then fsm = "PlanNext"
+                    elseif st == ijb then fsm = "FindSpot"
+                    elseif st == hjb then fsm = "BuildAtTarget"
+                    elseif st == Chb then fsm = "QuickBuild"
+                    elseif st == jjb then fsm = "jjb"
+                    elseif st == gjb then fsm = "gjb" end
+                    local bic = (ex.Bic and ex.Bic.etb and ex.Bic.etb.qzb) or 0
+                    local p6 = Player(6)
+                    local gold = GetPlayerState(p6, PLAYER_STATE_RESOURCE_GOLD) or 0
+                    local wood = GetPlayerState(p6, PLAYER_STATE_RESOURCE_LUMBER) or 0
+                    local food = GetPlayerState(p6, PLAYER_STATE_RESOURCE_FOOD_CAP) or 0
+                    local ord = (type(C9) == "table" and C9[6] ~= nil) and (GetUnitCurrentOrder(C9[6]) or 0) or -1
+                    local e3_6 = (type(E3) == "table" and E3[6] ~= nil and _h ~= nil and type(_h["LinkedList_LinkedList_size"]) == "function")
+                        and _h["LinkedList_LinkedList_size"](E3[6]) or -1
+                    ai6_diag = string.format("lzb=%s,fsm=%s,bic=%d,g=%d,w=%d,f=%d,ord=%d,e3=%d",
+                        tostring(ex.lzb ~= nil), fsm, tonumber(bic) or 0, gold, wood, food, ord, tonumber(e3_6) or -1)
+                end
+                Preload("bn_patched=" .. tostring(__CF131_BN_PATCHED) .. "/" .. tostring(__CF131_LM_PATCHED))
+                Preload("ai6_diag=" .. ai6_diag)
                 Preload("unbound_info=" .. string.gsub(ub_info, "[\r\n\"]", " "))
                 Preload("frame_boxed_ok=" .. tostring(__probe.frame_boxed_ok))
                 Preload("subanim_ok=" .. tostring(SUBANIM_TYPE_ALTERNATE ~= nil))
@@ -612,7 +970,7 @@ end
 """
 
 
-def build_probe_map() -> Path:
+def build_probe_map(*, warmup_timeout: bool = False) -> Path:
     built_map = find_built_map("main", paths=_PATHS)
     arch = ma.MPQArchive.open(built_map)
     lua = arch.read("war3map.lua").decode("utf-8", "replace")
@@ -625,7 +983,10 @@ def build_probe_map() -> Path:
         w3p_idx = lua.find("--W3P")
         assert w3p_idx != -1, "Missing --W3P anchor"
         probed_lua = lua[:w3p_idx] + PRE_W3P_PROBE_LUA.strip() + "\n" + lua[w3p_idx:]
-    probed_lua = probed_lua + "\n" + POST_PROBE_LUA.strip() + "\n"
+    post_lua = POST_PROBE_LUA.strip().replace(
+        "{{WARMUP_TIMEOUT_MODE}}", "true" if warmup_timeout else "false"
+    )
+    probed_lua = probed_lua + "\n" + post_lua + "\n"
     rebuilt = ma.rebuild_w3x_preserving_unknowns(
         arch,
         replacements={"war3map.lua": probed_lua.encode("utf-8")},
@@ -659,6 +1020,25 @@ def _read_new_log_lines(before: dict[Path, int]) -> dict[str, list[str]]:
     return res
 
 
+def _send_wc3_chat(u32, text: str) -> bool:
+    hwnd = u32.FindWindowW(None, "Warcraft III")
+    if not hwnd:
+        return False
+    u32.ShowWindow(hwnd, 9)
+    u32.SetForegroundWindow(hwnd)
+    time.sleep(0.05)
+    u32.PostMessageW(hwnd, 0x0100, 0x0D, 0x001C0001)
+    u32.PostMessageW(hwnd, 0x0101, 0x0D, 0xC01C0001)
+    time.sleep(0.08)
+    for ch in text:
+        u32.PostMessageW(hwnd, 0x0102, ord(ch), 1)
+        time.sleep(0.01)
+    time.sleep(0.05)
+    u32.PostMessageW(hwnd, 0x0100, 0x0D, 0x001C0001)
+    u32.PostMessageW(hwnd, 0x0101, 0x0D, 0xC01C0001)
+    return True
+
+
 def run_live(*, take_shots: bool = False) -> tuple[list[str], list[Path], dict[str, list[str]], dict[str, float]]:
     CMD_DATA.mkdir(parents=True, exist_ok=True)
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -682,11 +1062,12 @@ def run_live(*, take_shots: bool = False) -> tuple[list[str], list[Path], dict[s
     u32 = ctypes.WinDLL("user32", use_last_error=True)
     last_space = 0.0
     took_loading = False
+    sent_chat = False
     taken: set[str] = set()
     phase_times: dict[str, float] = {}
     saved_shots: list[Path] = []
     try:
-        while time.monotonic() - t_launch < 150:
+        while time.monotonic() - t_launch < 240:
             now = time.monotonic()
             elapsed = now - t_launch
             if take_shots and not took_loading and elapsed > 2.5 and u32.FindWindowW(None, "Warcraft III"):
@@ -700,6 +1081,10 @@ def run_live(*, take_shots: bool = False) -> tuple[list[str], list[Path], dict[s
                     pmp = CMD_DATA / pfn
                     if pmp.is_file() and pmp.stat().st_size > 0:
                         phase_times[pfn] = now - t_launch
+            if not sent_chat and "phase_send_chat.txt" in phase_times:
+                sent_chat = True
+                ok_chat = _send_wc3_chat(u32, "-rr2-fill1")
+                print(f"[RUN] Sent real chat '-rr2-fill1': ok={ok_chat}")
             if take_shots:
                 for marker, png_name in SHOT_MARKERS:
                     mp = CMD_DATA / marker
@@ -766,6 +1151,7 @@ def verify_lines(
     phase_times: dict[str, float],
     *,
     diag_only: bool = False,
+    warmup_timeout: bool = False,
 ) -> None:
     timings = _format_timings(phase_times)
     print("=== LIVE WC3 1.31.1 TIMINGS ===")
@@ -790,6 +1176,7 @@ def verify_lines(
     kv = dict(l.split("=", 1) for l in lines if "=" in l)
     assert kv.get("main_ok") == "true", f"main() failed: {kv.get('main_err')}"
     assert kv.get("err_count") == "0", f"Runtime Lua errors detected: {[l for l in lines if l.startswith('err_')]}"
+    assert kv.get("missing_natives", "x") == "", f"Missing natives: {kv.get('missing_natives')}"
     assert kv.get("fourcc_nret", "").startswith("1 "), f"FourCC returned multiple values: {kv.get('fourcc_nret')}"
     assert "=nil" not in kv.get("unbound_info", "=nil"), f"UnboundBuffPending nil slot: {kv.get('unbound_info')}"
     toc_calls = kv.get("toc_calls", "")
@@ -804,7 +1191,6 @@ def verify_lines(
         "tpl_BigBnetTextArea",
     ):
         assert kv.get(tpl, "").startswith("ok("), f"Template {tpl} failed: {kv.get(tpl)}"
-    assert kv.get("ready_clicked") == "true", "Warmup 'I'm ready' button click did not fire"
     assert timings.get("main_sec", 999.0) < 12.0, f"main() too slow: {timings.get('main_sec')}s"
     assert kv.get("frame_boxed_ok") == "true", "BoxedTextBackgroundTemplate returned nil"
     assert kv.get("subanim_ok") == "true", "SUBANIM_TYPE_ALTERNATE is nil"
@@ -812,18 +1198,62 @@ def verify_lines(
     assert kv.get("cost_hfoo") == "0/0/20", f"Unexpected hfoo cost: {kv.get('cost_hfoo')}"
     assert kv.get("cost_hkni") == "245/60/40", f"Unexpected hkni cost: {kv.get('cost_hkni')}"
     assert kv.get("blz_hcas") == "1065", f"Unexpected hcas gold cost: {kv.get('blz_hcas')}"
-    print("[PASS] Live WC3 1.31.1 telemetry assertions passed!")
+
+    guards = dict(part.split("=", 1) for part in kv.get("guard_calls", "").split(",") if "=" in part)
+    rstate = dict(part.split("=", 1) for part in kv.get("round_state", "").split(",") if "=" in part)
+    counts = dict(part.split("=", 1) for part in kv.get("counts", "").split(",") if "=" in part)
+    assert guards.get("rm") == "0", f"RemovePlayer called on warmup/round: {kv.get('guard_calls')}"
+    assert guards.get("vic") == "0", f"CustomVictoryDialogBJ called unexpectedly: {kv.get('guard_calls')}"
+    assert guards.get("def") == "0", f"CustomDefeatDialogBJ called unexpectedly: {kv.get('guard_calls')}"
+    assert guards.get("leave") == "0", f"Player leave event fired: {kv.get('guard_calls')}"
+    assert rstate.get("leb") == "false", f"Match ended prematurely (leb=true): {kv.get('round_state')}"
+
+    if warmup_timeout:
+        bn_p = int(kv.get("bn_patched", "0/0").split("/")[0])
+        assert bn_p > 0, f"WARMUP_SOLO_TAIL_HOOK did not patch Bn vtable: {kv.get('bn_patched')}"
+        assert rstate.get("MgbXrc") == "false", f"Warmup did not stop on timeout: {kv.get('round_state')}"
+        assert rstate.get("BanPhase") in ("VOTE", "BAN", "NORMAL"), (
+            f"Warmup timeout did not advance to Ban/Draft: {kv.get('round_state')}"
+        )
+        print("[PASS] Live WC3 1.31.1 warmup-timeout solo guard assertions passed!")
+        return
+
+    assert kv.get("ready_clicked") == "true", "Warmup 'I'm ready' button click did not fire"
+    assert int(rstate.get("hcb", "0")) >= 1, f"Round 1 did not start: {kv.get('round_state')}"
+    assert rstate.get("dcb") == "true", f"Round 1 active flag dcb != true: {kv.get('round_state')}"
+    assert "alive=true" in kv.get("castle_west", ""), f"West castle missing/dead: {kv.get('castle_west')}"
+    assert "alive=true" in kv.get("castle_east", ""), f"East castle missing/dead: {kv.get('castle_east')}"
+    builders = kv.get("builders", "")
+    assert "P0(" in builders and "P6(" in builders, f"Expected P0 and P6 builders, got: {builders}"
+    assert int(counts.get("ai", "0")) >= 1, f"No AI executor active: {kv.get('counts')}"
+    slp_e = int(guards.get("slpE", "0"))
+    slp_r = int(guards.get("slpR", "0"))
+    assert slp_e >= 1 and slp_r >= slp_e, f"TriggerSleepAction did not complete: {kv.get('guard_calls')}"
+    chat_ui = dict(part.split("=", 1) for part in kv.get("chat_ui", "").split(",") if "=" in part)
+    assert int(chat_ui.get("picks_clicked", "0")) >= 6, f"Expected 6 Pick clicks, got: {kv.get('chat_ui')}"
+    print("[PASS] Live WC3 1.31.1 Round 1 & AI telemetry assertions passed!")
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Live WC3 1.31.1 runtime test")
     ap.add_argument("--diag", action="store_true", help="Print baseline telemetry without asserting")
     ap.add_argument("--screenshots", action="store_true", help="Attempt window screenshots")
+    ap.add_argument(
+        "--warmup-timeout",
+        action="store_true",
+        help="Verify solo warmup timeout auto-advances to draft without kicking 24 players",
+    )
     args = ap.parse_args(argv)
     try:
-        build_probe_map()
+        build_probe_map(warmup_timeout=args.warmup_timeout)
         lines, shots, new_logs, phase_times = run_live(take_shots=args.screenshots)
-        verify_lines(lines, new_logs, phase_times, diag_only=args.diag)
+        verify_lines(
+            lines,
+            new_logs,
+            phase_times,
+            diag_only=args.diag,
+            warmup_timeout=args.warmup_timeout,
+        )
         if shots:
             print("Saved screenshots:", [str(s) for s in shots])
         return 0

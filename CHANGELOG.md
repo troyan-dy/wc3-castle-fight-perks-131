@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-11
+
+### Fixed
+- Fixed solo/lobby-bot Warmup ready deadlock by wrapping `DraftController_DraftController_areAllPlayingReady` so ready checks only wait on human (`MAP_CONTROL_USER`) players in `M5`/`L5` instead of lobby Computer bots.
+- Fixed solo 60-second Warmup timeout kicking all 24 players (`RemovePlayer` loop in `Cn` / `Bn.FDf`) by guarding solo matches (`humanCount <= 1`) to auto-start Ban/Draft cleanly.
+- Added non-human draft auto-pick fallback (`DraftController_DraftController_autoPickAiAndAway`) so lobby Computer bots pick draft packs alongside filled AI.
+- Installed `WARMUP_SOLO_TAIL_HOOK` post-`main()` (when Wurst `Bn`/`Lm` vtables are populated) and coordinated with `NewPerks_InstallWarmupTimeoutHook` retry ticks via `NewPerks_WarmupTimeoutOrig` to avoid mutual recursion.
+
+### Changed
+- Extended `tools/live_test_131.py` to test full solo-vs-bot Round 1 startup (`-rr2-fill1`, Warmup, Ban Vote, 6 Draft Picks, Round 1 castle/builder/AI verification) plus `--warmup-timeout` regression mode.
+
 ## [1.1.0] - 2026-12-11
 
 ### Fixed
