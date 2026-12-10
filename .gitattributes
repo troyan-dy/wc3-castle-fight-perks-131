@@ -1,0 +1,16 @@
+* text=auto eol=lf
+*.py text=auto eol=lf
+*.md text=auto eol=lf
+*.json text=auto eol=lf
+*.yml text=auto eol=lf
+*.fdf text=auto eol=lf
+*.toc text=auto eol=lf
+VERSION text=auto eol=lf
+.gitignore text=auto eol=lf
+.gitattributes text=auto eol=lf
+*.w3x binary
+*.w3m binary
+*.png binary
+*.blp binary
+*.tga binary
+*.dds binary

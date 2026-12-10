@@ -1,0 +1,189 @@
+"""Build Castle Fight: Perks 1.31 (.w3x) from the Reforged v10.23 archive."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import downgrade_formats as dfmt
+import lua_compat as lc
+import mpq_archive as ma
+from project_config import (
+    BASE_MAP_FILENAME,
+    BASE_MAP_SHA256,
+    VARIANTS,
+    ProjectPaths,
+    SemVer,
+    atomic_write_bytes,
+    atomic_write_text,
+    file_sha256,
+    git_info,
+    load_paths,
+    read_version,
+)
+
+
+def build_map(
+    variant_key: str = "main",
+    *,
+    version: SemVer | str | None = None,
+    out_dir: Path | None = None,
+    base_map: Path | None = None,
+    verify_base_hash: bool = True,
+    paths: ProjectPaths | None = None,
+) -> tuple[Path, dict]:
+    p = paths or load_paths(base_map=base_map)
+    ver = SemVer.parse(version) if isinstance(version, str) else (version or read_version(p.version_file))
+    variant = VARIANTS[variant_key]
+    src_map = Path(base_map) if base_map else p.base_map
+    dest_dir = Path(out_dir) if out_dir else p.build_dir
+
+    if not src_map.is_file():
+        raise FileNotFoundError(f"Base map not found: {src_map}")
+    base_sha = file_sha256(src_map)
+    if verify_base_hash and base_sha != BASE_MAP_SHA256:
+        raise ValueError(
+            f"Base map SHA-256 mismatch for {src_map}: expected {BASE_MAP_SHA256}, got {base_sha}"
+        )
+
+    arch = ma.MPQArchive.open(src_map)
+    title = variant.title(ver)
+
+    w3i_raw = arch.read("war3map.w3i")
+    w3e_raw = arch.read("war3map.w3e")
+    doo_raw = arch.read("war3map.doo")
+    w3u_raw = arch.read("war3map.w3u")
+    lua_raw = arch.read("war3map.lua")
+    for req_name, req_data in (
+        ("war3map.w3i", w3i_raw),
+        ("war3map.w3e", w3e_raw),
+        ("war3map.doo", doo_raw),
+        ("war3map.w3u", w3u_raw),
+        ("war3map.lua", lua_raw),
+    ):
+        if req_data is None:
+            raise FileNotFoundError(f"Missing {req_name} in {src_map}")
+
+    replacements: dict[str, bytes] = {
+        "war3map.w3i": dfmt.downgrade_w3i_v31_to_v28(w3i_raw, new_title=title),
+        "war3map.w3e": dfmt.downgrade_w3e_v12_to_v11(w3e_raw),
+        "war3map.doo": dfmt.downgrade_doo_remove_skin(doo_raw),
+    }
+
+    for ext in dfmt.ALL_OBJ_EXTS:
+        fname = f"war3map.{ext}"
+        obj_raw = arch.read(fname)
+        if obj_raw is not None:
+            v2_raw = dfmt.downgrade_objmods_v3_to_v2(
+                obj_raw,
+                levels=(ext in dfmt.LEVEL_OBJ_EXTS),
+            )
+            replacements[fname] = dfmt.sanitize_objmods_for_131(v2_raw, ext)
+
+    unit_costs = lc.build_unit_cost_table(p.unit_costs_json, w3u_raw)
+    patched_lua = lc.patch_war3map_lua(lua_raw.decode("utf-8", "replace"), unit_costs)
+    replacements["war3map.lua"] = patched_lua.encode("utf-8")
+
+    additions: dict[str, bytes] = {
+        r"war3mapImported\cfperks_compat.toc": p.compat_toc.read_bytes(),
+        r"war3mapImported\cfperks_compat.fdf": p.compat_fdf.read_bytes(),
+    }
+    valid_spans = ma.extract_valid_unencrypted_spans(arch)
+    dds_paths = dfmt.recover_dds_paths(arch, valid_spans)
+    dds_converted = 0
+    for sk, names in sorted(dds_paths.items()):
+        dds_raw = valid_spans[sk]
+        is_fullscreen = any(n.lower() == "fullscreen.dds" for n in names)
+        blp_data = dfmt.convert_dds_to_blp1(dds_raw, resize=(512, 512) if is_fullscreen else None)
+        for dds_name in names:
+            blp_name = dds_name[:-4] + ".blp"
+            if arch.find_block_index(blp_name) is None and blp_name not in additions:
+                additions[blp_name] = blp_data
+                dds_converted += 1
+
+    span_transform, span_stats = dfmt.make_unknown_span_transformer()
+    new_prefix = ma.update_hm3w_title(arch.prefix, title)
+    rebuilt_bytes = ma.rebuild_w3x_preserving_unknowns(
+        arch,
+        replacements=replacements,
+        additions=additions,
+        prefix=new_prefix,
+        sector_size=65536,
+        transform_unknown_span=span_transform,
+    )
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    out_map = dest_dir / variant.filename(ver)
+    atomic_write_bytes(out_map, rebuilt_bytes)
+    atomic_write_text(dest_dir / variant.script_dump, patched_lua)
+
+    meta = {
+        "variant": variant_key,
+        "filename": out_map.name,
+        "title": title,
+        "size": out_map.stat().st_size,
+        "sha256": file_sha256(out_map),
+        "base_sha256": base_sha,
+        "unit_cost_entries": len(unit_costs),
+        "mdx_downgraded": span_stats["mdx_downgraded"],
+        "mdx_dds_rewritten": span_stats["mdx_dds_rewritten"],
+        "dds_converted_to_blp": dds_converted,
+        "replaced_files": sorted(replacements.keys()),
+        "added_files": sorted(additions.keys()),
+    }
+    return out_map, meta
+
+
+def write_build_manifest(
+    out_dir: Path,
+    version: SemVer,
+    artifacts_meta: dict[str, dict],
+    base_map: Path,
+    root: Path,
+) -> Path:
+    manifest = {
+        "version": str(version),
+        "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "git": git_info(root),
+        "base_map": {
+            "filename": BASE_MAP_FILENAME,
+            "path": str(base_map),
+            "sha256": file_sha256(base_map) if base_map.is_file() else BASE_MAP_SHA256,
+        },
+        "artifacts": artifacts_meta,
+    }
+    dest = out_dir / "build-manifest.json"
+    atomic_write_text(dest, json.dumps(manifest, indent=2) + "\n")
+    return dest
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Build Castle Fight: Perks 1.31 .w3x")
+    ap.add_argument("--version", default=None, help="Override SemVer (default: VERSION)")
+    ap.add_argument("--out-dir", type=Path, default=None)
+    ap.add_argument("--base-map", type=Path, default=None)
+    ap.add_argument("--allow-unverified-base", action="store_true")
+    args = ap.parse_args(argv)
+
+    p = load_paths(base_map=args.base_map)
+    ver = SemVer.parse(args.version) if args.version else read_version(p.version_file)
+    out_dir = args.out_dir or p.build_dir
+    out_map, meta = build_map(
+        "main",
+        version=ver,
+        out_dir=out_dir,
+        base_map=args.base_map,
+        verify_base_hash=not args.allow_unverified_base,
+        paths=p,
+    )
+    manifest_path = write_build_manifest(out_dir, ver, {"main": meta}, args.base_map or p.base_map, p.root)
+    print(f"[BUILD] {out_map} ({meta['size']:,} B, sha256={meta['sha256'][:12]}..., mdx_downgraded={meta['mdx_downgraded']})")
+    print(f"[BUILD] manifest={manifest_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

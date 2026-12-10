@@ -1,0 +1,116 @@
+"""Unit tests for Lua 1.31.1 compat shim injection and unit cost inheritance."""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import downgrade_formats as dfmt
+import lua_compat as lc
+import mpq_archive as ma
+from project_config import import_wc3mcp_modules, load_paths
+
+
+def _make_w3u_v2_custom_inheritance() -> bytes:
+    w = dfmt._BinWriter()
+    w.pack("i", 2)
+    # 1 original override on hfoo: gold=150 (wood=0, bldt=20 inherited from json)
+    w.pack("i", 1)
+    w.raw(b"hfoo" + b"\x00\x00\x00\x00")
+    w.pack("i", 1)
+    w.raw(b"ugol")
+    w.pack("ii", 0, 150)
+    w.raw(b"\x00\x00\x00\x00")
+    # 1 custom unit h001 from hkni: overrides wood=99, inherits gold=245, bldt=40
+    w.pack("i", 1)
+    w.raw(b"hkni" + b"h001")
+    w.pack("i", 1)
+    w.raw(b"ulum")
+    w.pack("ii", 0, 99)
+    w.raw(b"\x00\x00\x00\x00")
+    return w.getvalue()
+
+
+class LuaCompatTests(unittest.TestCase):
+    def test_unit_cost_inheritance(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            jpath = Path(tmp) / "costs.json"
+            jpath.write_text(
+                json.dumps({"hfoo": [135, 0, 20, 1], "hkni": [245, 60, 40, 1]}),
+                encoding="utf-8",
+            )
+            costs = lc.build_unit_cost_table(jpath, _make_w3u_v2_custom_inheritance())
+            self.assertEqual(costs[lc.rawcode_to_int("hfoo")], (150, 0, 20, 1))
+            self.assertEqual(costs[lc.rawcode_to_int("hkni")], (245, 60, 40, 1))
+            self.assertEqual(costs[lc.rawcode_to_int("h001")], (245, 99, 40, 1))
+
+    def test_patch_preserves_notice_and_injects_before_w3p(self) -> None:
+        sample = (
+            "--[==[\nLEGAL NOTICE foo.dds\n]==]\n"
+            "--W3P\n"
+            "local _g={}_g[_c(1,'aa')]=UnitAlive\n"
+            "local p = 'war3mapImported\\\\BTNCrumblingThrones.dds'\n"
+        )
+        costs = {lc.rawcode_to_int("hfoo"): (135, 10, 20, 1)}
+        patched = lc.patch_war3map_lua(sample, costs)
+
+        self.assertTrue(patched.startswith("--[==[\nLEGAL NOTICE foo.dds\n]==]\n"))
+        shim_pos = patched.index(lc.SHIM_BEGIN)
+        w3p_pos = patched.index(lc.W3P_ANCHOR)
+        g_pos = patched.index("local _g=setmetatable({},{__index=_G})")
+        self.assertLess(shim_pos, w3p_pos)
+        self.assertLess(w3p_pos, g_pos)
+        for fn in (
+            "function UnitAlive",
+            "function GetUnitGoldCost",
+            "function BlzGetUnitGoldCost",
+            "function GetUnitWoodCost",
+            "function GetUnitBuildTime",
+            "function SetPlayerAllianceStateAllyBJ",
+            "function SetEnemyStartLocPrioCount",
+            "function MathRound",
+            "function BlzStartUnitAbilityCooldown",
+            "function BlzUnitClearOrders",
+            "function BlzGetEventIsAttack",
+            "function BlzFrameSetLevel",
+            "function BlzFrameSetTexture",
+            "__CF131_UAEN",
+            "SUBANIM_TYPE_ALTERNATE_EX",
+            "BoxedTextBackgroundTemplate",
+        ):
+            self.assertIn(fn, patched)
+        self.assertIn("war3mapImported\\\\BTNCrumblingThrones.blp", patched)
+        self.assertNotIn("BTNCrumblingThrones.dds", patched)
+
+        with self.assertRaises(ValueError):
+            lc.patch_war3map_lua(patched, costs)
+
+    def test_real_base_map_lua_and_costs(self) -> None:
+        paths = load_paths()
+        if not paths.base_map.is_file():
+            self.skipTest("Base map not present")
+        arch = ma.MPQArchive.open(paths.base_map)
+        costs = lc.build_unit_cost_table(paths.unit_costs_json, arch.read("war3map.w3u"))
+        self.assertGreater(len(costs), 1000)
+
+        orig_lua = arch.read("war3map.lua").decode("utf-8", "replace")
+        patched = lc.patch_war3map_lua(orig_lua, costs)
+        notice = "\n".join(orig_lua.replace("\r\n", "\n").splitlines()[:76])
+        self.assertTrue(patched.startswith(notice))
+        self.assertLess(patched.index(lc.SHIM_BEGIN), patched.index("local _g=setmetatable({},{__index=_G})"))
+
+        # Check syntax via wc3mcp luacheck if available
+        import_wc3mcp_modules()
+        from wc3mcp.script import luacheck
+        if hasattr(luacheck, "check_lua"):
+            errs = luacheck.check_lua(patched)
+            self.assertEqual(errs, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
