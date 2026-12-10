@@ -230,6 +230,34 @@ class DowngradeFormatsTests(unittest.TestCase):
         self.assertNotIn(b".dds\x00", out_mdx)
         self.assertEqual(stats["mdx_dds_rewritten"], 1)
 
+    def test_fix_toc_and_fdf_for_131(self) -> None:
+        self.assertEqual(dfmt.fix_toc_for_131(b"campaign.fdf\n"), b"campaign.fdf\r\n\r\n")
+        self.assertEqual(dfmt.fix_toc_for_131(b"a.fdf\r\nb.fdf\r\n\r\n"), b"a.fdf\r\nb.fdf\r\n\r\n")
+
+        fdf = b'Frame "TEXT" "h1" {\n    UseActiveContext,\n    FontFlags "FIXEDSIZE",\n}\n'
+        fixed = dfmt.fix_fdf_for_131(fdf)
+        self.assertNotIn(b"UseActiveContext", fixed)
+        self.assertIn(b'FontFlags "FIXEDSIZE",\r\n', fixed)
+
+    def test_sanitize_w3u_light_to_small(self) -> None:
+        import_wc3mcp_modules()
+        from wc3mcp.formats import objmods
+
+        w = dfmt._BinWriter()
+        w.pack("i", 2)
+        w.pack("i", 0)
+        w.pack("i", 1)
+        w.raw(b"hmpr" + b"h7F2")
+        w.pack("i", 1)
+        w.raw(b"udty")
+        w.pack("i", 3)
+        w.cstr("light")
+        w.raw(b"\x00\x00\x00\x00")
+
+        out = dfmt.sanitize_objmods_for_131(w.getvalue(), "w3u")
+        om = objmods.parse(out, levels=False)
+        self.assertEqual(om.custom[0].mods[0].value, "small")
+
 
 if __name__ == "__main__":
     unittest.main()

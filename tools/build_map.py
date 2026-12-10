@@ -83,8 +83,19 @@ def build_map(
             )
             replacements[fname] = dfmt.sanitize_objmods_for_131(v2_raw, ext)
 
+    for toc_name in ("TableLayout.toc", "campaign.toc", "chat.toc"):
+        toc_raw = arch.read(toc_name)
+        if toc_raw is not None:
+            replacements[toc_name] = dfmt.fix_toc_for_131(toc_raw)
+
+    for fdf_name in ("TableLayout.fdf", "campaign.fdf", "chat.fdf"):
+        fdf_raw = arch.read(fdf_name)
+        if fdf_raw is not None:
+            replacements[fdf_name] = dfmt.fix_fdf_for_131(fdf_raw)
+
     unit_costs = lc.build_unit_cost_table(p.unit_costs_json, w3u_raw)
-    patched_lua = lc.patch_war3map_lua(lua_raw.decode("utf-8", "replace"), unit_costs)
+    unit_meta = lc.build_unit_meta_table(p.unit_meta_json, w3u_raw) if p.unit_meta_json.is_file() else None
+    patched_lua = lc.patch_war3map_lua(lua_raw.decode("utf-8", "replace"), unit_costs, unit_meta=unit_meta)
     replacements["war3map.lua"] = patched_lua.encode("utf-8")
 
     additions: dict[str, bytes] = {
@@ -128,6 +139,7 @@ def build_map(
         "sha256": file_sha256(out_map),
         "base_sha256": base_sha,
         "unit_cost_entries": len(unit_costs),
+        "unit_meta_entries": len(unit_meta) if unit_meta else 0,
         "mdx_downgraded": span_stats["mdx_downgraded"],
         "mdx_dds_rewritten": span_stats["mdx_dds_rewritten"],
         "dds_converted_to_blp": dds_converted,

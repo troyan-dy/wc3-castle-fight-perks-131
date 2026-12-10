@@ -162,6 +162,7 @@ def verify_map(
         "Literal .dds string remained in war3map.lua body"
     )
     for required_fn in (
+        "function FourCC",
         "function UnitAlive",
         "function GetUnitGoldCost",
         "function BlzGetUnitGoldCost",
@@ -172,13 +173,23 @@ def verify_map(
         "function MathRound",
         "function BlzStartUnitAbilityCooldown",
         "function BlzUnitClearOrders",
+        "function BlzQueuePointOrderById",
         "function BlzGetEventIsAttack",
         "function BlzFrameSetLevel",
         "function BlzFrameSetTexture",
+        "function BlzFrameGetChildrenCount",
+        "function BlzFrameGetChild",
+        "__CF131_UMETA",
         "SUBANIM_TYPE_ALTERNATE_EX",
         "BoxedTextBackgroundTemplate",
     ):
         assert required_fn in lua_txt, f"Missing {required_fn!r} in war3map.lua shim"
+
+    for toc_name in ("TableLayout.toc", "campaign.toc", "chat.toc"):
+        toc_data = built.read(toc_name)
+        assert toc_data is not None and toc_data.endswith(b"\r\n\r\n"), f"{toc_name} missing CRLF trailing blank line"
+    tl_fdf = built.read("TableLayout.fdf")
+    assert tl_fdf is not None and b"UseActiveContext" not in tl_fdf, "TableLayout.fdf still contains UseActiveContext"
 
     if src_map.is_file():
         orig_lua = orig.read("war3map.lua").decode("utf-8", "replace").replace("\r\n", "\n")

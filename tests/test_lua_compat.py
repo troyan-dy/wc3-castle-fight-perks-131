@@ -66,6 +66,7 @@ class LuaCompatTests(unittest.TestCase):
         self.assertLess(shim_pos, w3p_pos)
         self.assertLess(w3p_pos, g_pos)
         for fn in (
+            "function FourCC",
             "function UnitAlive",
             "function GetUnitGoldCost",
             "function BlzGetUnitGoldCost",
@@ -76,10 +77,16 @@ class LuaCompatTests(unittest.TestCase):
             "function MathRound",
             "function BlzStartUnitAbilityCooldown",
             "function BlzUnitClearOrders",
+            "function BlzQueuePointOrderById",
+            "function BlzQueueTargetOrderById",
+            "function BlzQueueImmediateOrderById",
             "function BlzGetEventIsAttack",
             "function BlzFrameSetLevel",
             "function BlzFrameSetTexture",
+            "function BlzFrameGetChildrenCount",
+            "function BlzFrameGetChild",
             "__CF131_UAEN",
+            "__CF131_UMETA",
             "SUBANIM_TYPE_ALTERNATE_EX",
             "BoxedTextBackgroundTemplate",
         ):
@@ -90,16 +97,56 @@ class LuaCompatTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lc.patch_war3map_lua(patched, costs)
 
+    def test_unit_meta_table_and_cfsetup_hook(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mpath = Path(tmp) / "meta.json"
+            mpath.write_text(
+                json.dumps({"hkni": ["large", "normal", "normal", 1, "horse", ""]}),
+                encoding="utf-8",
+            )
+            w = dfmt._BinWriter()
+            w.pack("i", 2)
+            w.pack("i", 0)
+            w.pack("i", 1)
+            w.raw(b"hkni" + b"h009")
+            w.pack("i", 2)
+            w.raw(b"umvt")
+            w.pack("i", 3)
+            w.cstr("fly")
+            w.raw(b"\x00\x00\x00\x00")
+            w.raw(b"utyp")
+            w.pack("i", 3)
+            w.cstr("mechanical,ward")
+            w.raw(b"\x00\x00\x00\x00")
+
+            meta = lc.build_unit_meta_table(mpath, w.getvalue())
+            packed_base = meta[lc.rawcode_to_int("hkni")]
+            self.assertEqual(packed_base & 7, 2)  # large -> 2
+            self.assertEqual((packed_base >> 3) & 7, 1)  # normal -> ATTACK_TYPE_MELEE=1
+            self.assertNotEqual(packed_base & 128, 0)  # melee
+            self.assertEqual(packed_base & 64, 0)  # not flying
+
+            packed_custom = meta[lc.rawcode_to_int("h009")]
+            self.assertNotEqual(packed_custom & 64, 0)  # fly
+            self.assertNotEqual(packed_custom & 256, 0)  # mechanical
+
+            sample = "--[==[\nNOTICE\n]==]\n--W3P\nlocal _g={}\n"
+            patched = lc.patch_war3map_lua(sample, {lc.rawcode_to_int("hkni"): (245, 60, 40, 1)}, unit_meta=meta)
+            self.assertIn("CFBuilding_CFBuilding_setup", patched)
+            self.assertIn("__CF131_IN_CFSETUP", patched)
+
     def test_real_base_map_lua_and_costs(self) -> None:
         paths = load_paths()
         if not paths.base_map.is_file():
             self.skipTest("Base map not present")
         arch = ma.MPQArchive.open(paths.base_map)
         costs = lc.build_unit_cost_table(paths.unit_costs_json, arch.read("war3map.w3u"))
+        meta = lc.build_unit_meta_table(paths.unit_meta_json, arch.read("war3map.w3u"))
         self.assertGreater(len(costs), 1000)
+        self.assertGreater(len(meta), 1000)
 
         orig_lua = arch.read("war3map.lua").decode("utf-8", "replace")
-        patched = lc.patch_war3map_lua(orig_lua, costs)
+        patched = lc.patch_war3map_lua(orig_lua, costs, unit_meta=meta)
         notice = "\n".join(orig_lua.replace("\r\n", "\n").splitlines()[:76])
         self.assertTrue(patched.startswith(notice))
         self.assertLess(patched.index(lc.SHIM_BEGIN), patched.index("local _g=setmetatable({},{__index=_G})"))

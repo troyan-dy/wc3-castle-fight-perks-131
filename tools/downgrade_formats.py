@@ -525,6 +525,8 @@ def sanitize_objmods_for_131(v2_data: bytes, ext: str) -> bytes:
         for m in entry.mods:
             if m.id in drop_fields:
                 continue
+            if ext == "w3u" and m.id == b"udty" and isinstance(m.value, str) and m.value.lower() == "light":
+                m.value = "small"
             if m.var_type == objmods.STRING and isinstance(m.value, str) and ".dds" in m.value.lower():
                 m.value = _DDS_EXT_RE.sub(".blp", m.value)
             kept_mods.append(m)
@@ -634,3 +636,24 @@ def recover_dds_paths(
                 seen_lower[sk].add(low)
                 matched[sk].append(cand)
     return matched
+
+
+def fix_toc_for_131(raw: bytes) -> bytes:
+    """Normalize TOC line endings to CRLF and ensure a trailing blank line for WC3 1.31.1."""
+    text = raw.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
+    if not lines:
+        return b"\r\n\r\n"
+    return ("\r\n".join(lines) + "\r\n\r\n").encode("utf-8")
+
+
+_FDF_USE_ACTIVE_RE = re.compile(r"(?im)^[ \t]*UseActiveContext\s*,?[ \t]*(?://.*)?\n")
+
+
+def fix_fdf_for_131(raw: bytes) -> bytes:
+    """Normalize FDF line endings to CRLF and strip Reforged-breaking UseActiveContext for WC3 1.31.1."""
+    text = raw.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+    if not text.endswith("\n"):
+        text += "\n"
+    text = _FDF_USE_ACTIVE_RE.sub("", text)
+    return text.replace("\n", "\r\n").encode("utf-8")

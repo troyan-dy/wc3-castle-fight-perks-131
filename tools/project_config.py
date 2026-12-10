@@ -134,6 +134,7 @@ class ProjectPaths:
     changelog_file: Path
     data_dir: Path
     unit_costs_json: Path
+    unit_meta_json: Path
     compat_fdf: Path
     compat_toc: Path
     tools_dir: Path
@@ -215,6 +216,7 @@ def load_paths(
         changelog_file=repo_root / "CHANGELOG.md",
         data_dir=data_dir,
         unit_costs_json=data_dir / "base_unit_costs_131.json",
+        unit_meta_json=data_dir / "base_unit_meta_131.json",
         compat_fdf=data_dir / "cfperks_compat.fdf",
         compat_toc=data_dir / "cfperks_compat.toc",
         tools_dir=tools_dir,
