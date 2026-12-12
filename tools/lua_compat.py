@@ -91,14 +91,18 @@ _ATK_TYPE_MAP: dict[str, int] = {
 }
 
 
-def _pack_unit_meta(raw: tuple[str, str, str, int, str, str]) -> int:
-    def_s, atk_s, weap_tp, uaen, movetp, utyp = raw
+_UnitMeta = tuple[str, str, str, int, str, str, str]
+
+
+def _pack_unit_meta(raw: _UnitMeta) -> int:
+    def_s, atk_s, weap_tp, uaen, movetp, utyp, atk2_s = raw
     def_v = _DEF_TYPE_MAP.get(def_s.strip().lower(), 7) & 0x7
     atk_v = (_ATK_TYPE_MAP.get(atk_s.strip().lower(), 0) if (uaen & 1) else 0) & 0x7
+    atk2_v = (_ATK_TYPE_MAP.get(atk2_s.strip().lower(), 0) if (uaen & 2) else 0) & 0x7
     fly = 1 if movetp.strip().lower() == "fly" else 0
     melee = 2 if ((uaen & 1) and weap_tp.strip().lower() == "normal") else 0
     mech = 4 if "mechanical" in [p.strip().lower() for p in utyp.split(",")] else 0
-    return def_v | (atk_v << 3) | ((fly | melee | mech) << 6)
+    return def_v | (atk_v << 3) | ((fly | melee | mech) << 6) | (atk2_v << 9)
 
 
 def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, int]:
@@ -107,7 +111,7 @@ def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, i
     from wc3mcp.formats import objmods
 
     raw_base: dict[str, list] = json.loads(base_meta_json.read_text(encoding="utf-8"))
-    state: dict[int, tuple[str, str, str, int, str, str]] = {
+    state: dict[int, _UnitMeta] = {
         rawcode_to_int(uid): (
             str(vals[0]),
             str(vals[1]),
@@ -115,18 +119,21 @@ def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, i
             int(vals[3]),
             str(vals[4]),
             str(vals[5]),
+            str(vals[6]) if len(vals) > 6 else "",
         )
         for uid, vals in raw_base.items()
     }
-    default_row: tuple[str, str, str, int, str, str] = ("none", "", "", 0, "", "")
+    default_row: _UnitMeta = ("none", "", "", 0, "", "", "")
 
-    def apply_mods(cur: tuple[str, str, str, int, str, str], mods: list) -> tuple[str, str, str, int, str, str]:
-        d, a, wt, ua, mv, tp = cur
+    def apply_mods(cur: _UnitMeta, mods: list) -> _UnitMeta:
+        d, a, wt, ua, mv, tp, a2 = cur
         for mod in mods:
             if mod.id == b"udty":
                 d = str(mod.value)
             elif mod.id == b"ua1t":
                 a = str(mod.value)
+            elif mod.id == b"ua2t":
+                a2 = str(mod.value)
             elif mod.id == b"ua1w":
                 wt = str(mod.value)
             elif mod.id == b"uaen":
@@ -135,7 +142,7 @@ def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, i
                 mv = str(mod.value)
             elif mod.id == b"utyp":
                 tp = str(mod.value)
-        return d, a, wt, ua, mv, tp
+        return d, a, wt, ua, mv, tp, a2
 
     om = objmods.parse(w3u_bytes, levels=False)
     for entry in om.original:
@@ -1284,6 +1291,25 @@ def patch_war3map_lua(
     shim = render_compat_shim(unit_costs, unit_meta=unit_meta)
     body = re.sub(r"(?i)\.dds(?=['\"])", ".blp", normalized[anchor_idx:])
     body = _move_ability_preload_to_main(body)
+    if unit_meta and "function NewPerks_BreachingWeapon(u)" in body:
+        check = (
+            "BlzGetUnitWeaponBooleanField(u,UNIT_WEAPON_BF_ATTACKS_ENABLED,weapon)\n"
+            "            and BlzGetUnitWeaponIntegerField(u,UNIT_WEAPON_IF_ATTACK_ATTACK_TYPE,weapon)==3"
+        )
+        for name in ("NewPerks_BreachingWeapon", "NewPerks_BreachingUpdate"):
+            start = body.index(f"function {name}(")
+            end = body.index("\nend", start)
+            block = body[start:end]
+            if block.count(check) != 1:
+                raise ValueError(f"Could not identify the siege attack check in {name}")
+            body = body[:start] + block.replace(check, "__cf131_isSiegeAttack(u,weapon)") + body[end:]
+        shim += """
+local function __cf131_isSiegeAttack(u, weapon)
+    local meta = __CF131_UMETA[GetUnitTypeId(u)] or 0
+    local shift = weapon == 0 and 3 or 9
+    return ((meta >> shift) & 7) == 3
+end
+"""
     if "function NewPerks_RoundLimitBeginWarmupWrapper(...)" in body:
         body = _add_match_settings(body)
     if "function NewPerks_BanGridShowPlayer(pid)" in body:
