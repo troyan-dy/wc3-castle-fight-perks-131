@@ -91,7 +91,9 @@ python tools/release.py deploy --prune-old
 
 Every push to `main` runs the Windows and Ubuntu tests. The map job then downloads the original archive from the **unpublished** `ci-base-v10.23` GitHub release draft, checks its SHA-256, reruns the tests with the original map and packages the verified build. Keep that draft private. Only the files in `dist/v*/` go into the Actions artifact.
 
-With the same `VERSION`, download the build from the [workflow run](https://github.com/troyan-dy/wc3-castle-fight-perks-131/actions/workflows/test.yml). To publish, add notes under `## [Unreleased]` in `CHANGELOG.md`, run `python tools/release.py bump patch` and commit the version, notes and updated download links together. An increase in `VERSION` on `main` creates the annotated tag and publishes the map, manifest and checksums. A manual workflow run only builds the map.
+With the same `VERSION`, download the build from the [workflow run](https://github.com/troyan-dy/wc3-castle-fight-perks-131/actions/workflows/test.yml). A manual run on `main` only builds the map.
+
+To publish, add notes under `## [Unreleased]` in `CHANGELOG.md` and run `python tools/release.py bump patch`. This updates `VERSION`, the changelog, the download links in `README.md` and `docs/PLAY.md`, and the version in `docs/PERKS.md`. Commit these files together. An increase in `VERSION` on `main` creates the annotated tag and publishes the map, manifest and checksums.
 
 If publication fails, inspect the failed step and any unfinished release draft before rerunning the original push workflow. The job refuses to move an existing tag or overwrite published files.
 

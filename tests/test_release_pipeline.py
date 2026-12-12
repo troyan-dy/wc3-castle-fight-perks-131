@@ -26,6 +26,7 @@ from release import (  # noqa: E402
     extract_changelog_section,
     package_release,
     publish_github,
+    update_download_links,
     verify_checksums_file,
 )
 
@@ -57,6 +58,24 @@ class TestSemVerAndVariants(unittest.TestCase):
 
 
 class TestChangelogAndBump(unittest.TestCase):
+    def test_bump_updates_current_map_links_and_keeps_english_download(self) -> None:
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "docs").mkdir()
+            for name in ("README.md", "docs/PLAY.md", "docs/PERKS.md"):
+                shutil.copyfile(ROOT / name, root / name)
+            old = SemVer.parse((ROOT / "VERSION").read_text())
+            new = old.bump("patch")
+            update_download_links(root, old, new)
+            for name in ("README.md", "docs/PLAY.md"):
+                text = (root / name).read_text(encoding="utf-8")
+                self.assertIn(f"/releases/download/{new.tag}/{VARIANTS['main'].filename(new)}", text)
+                self.assertNotIn(VARIANTS["main"].filename(old), text)
+            self.assertIn("v1.1.7.w3x", (root / "README.md").read_text(encoding="utf-8"))
+            self.assertIn(f"Perks Edition · {new} ·", (root / "docs/PERKS.md").read_text(encoding="utf-8"))
+
     def test_bump_promotes_unreleased(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -57,6 +57,21 @@ def extract_changelog_section(changelog_text: str, version: SemVer | str) -> str
     return "\n".join(lines[start_idx:end_idx]).strip() + "\n"
 
 
+def update_download_links(root: Path, old: SemVer, new: SemVer) -> None:
+    variant = VARIANTS["main"]
+    previous = f"/releases/download/{old.tag}/{variant.filename(old)}"
+    current = f"/releases/download/{new.tag}/{variant.filename(new)}"
+    for name in ("README.md", "docs/PLAY.md", "docs/PERKS.md"):
+        path = root / name
+        text = path.read_text(encoding="utf-8")
+        updated = text.replace(previous, current)
+        updated = updated.replace(f"Скачать {old.tag} на русском", f"Скачать {new.tag} на русском")
+        updated = updated.replace(f"Скачай карту {old.tag} на русском", f"Скачай карту {new.tag} на русском")
+        updated = updated.replace(f"Perks Edition · {old} ·", f"Perks Edition · {new} ·")
+        if updated != text:
+            atomic_write_text(path, updated)
+
+
 def bump_version_and_changelog(
     part_or_version: str,
     *,
@@ -588,6 +603,8 @@ def main(argv: list[str] | None = None) -> int:
             allow_empty=args.allow_empty,
             dry_run=args.dry_run,
         )
+        if not args.dry_run:
+            update_download_links(p.root, old, new)
         print(f"[BUMP] {old} -> {new}{' (dry-run)' if args.dry_run else ''}")
         return 0
     if args.cmd == "tag":
