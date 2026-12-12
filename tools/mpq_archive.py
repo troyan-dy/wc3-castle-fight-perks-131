@@ -222,6 +222,7 @@ class Block:
 
 
 SpanKey = tuple[int, int, int, int]
+HashSlot = tuple[int, int, int, int, int]
 
 
 class MPQArchive:
@@ -456,6 +457,35 @@ def write_w3x(files: dict[str, bytes], prefix: bytes, sector_size: int = 4096) -
     return prefix + bytes(body)
 
 
+def _compact_full_table(slots: list[HashSlot], known_names: list[str]) -> list[HashSlot]:
+    """Without HASH_EMPTY, every miss scans the entire table and every probe can wrap."""
+    unique: dict[tuple[int, int], HashSlot] = {}
+    for row in slots:
+        if row[4] == HASH_EMPTY:
+            return slots
+        if row[4] == HASH_DELETED:
+            continue
+        if unique.setdefault(row[:2], row) != row:
+            return slots  # Reordering variants could change which locale or block wins.
+
+    size = 1 << (len(unique) - 1).bit_length()
+    if size == len(slots):
+        return slots
+    deleted = (M32, M32, 0xFFFF, 0xFFFF, HASH_DELETED)
+    packed = [deleted] * size
+    for name in known_names:
+        key = hash_string(name, HASH_A), hash_string(name, HASH_B)
+        row = unique.pop(key)
+        index = hash_string(name, HASH_OFFSET) % size
+        while packed[index] != deleted:
+            index = (index + 1) % size
+        packed[index] = row
+
+    # Unknown names have no recoverable start offset. Keep every unused slot traversable.
+    remaining = iter(unique.values())
+    return [next(remaining, deleted) if row == deleted else row for row in packed]
+
+
 def rebuild_w3x_preserving_unknowns(
     src_arch: MPQArchive,
     replacements: dict[str, bytes],
@@ -466,7 +496,7 @@ def rebuild_w3x_preserving_unknowns(
     drop_unknown_spans: set[SpanKey] | None = None,
     transform_unknown_span: Callable[[bytes], bytes] | None = None,
 ) -> bytes:
-    """Rebuild an MPQ keeping valid unnamed blocks at their exact hash-table slots.
+    """Rebuild an MPQ preserving lookups for valid unnamed blocks.
 
     Any invalid, encrypted, or dropped slot that was previously occupied becomes
     HASH_DELETED (0xFFFFFFFE) instead of HASH_EMPTY (0xFFFFFFFF) so linear probe
@@ -510,7 +540,7 @@ def rebuild_w3x_preserving_unknowns(
 
     # Walk every slot of src_arch.hashes preserving positions of valid blocks
     span_to_out_bi: dict[SpanKey, int] = {}
-    out_slots: list[tuple[int, int, int, int, int]] = []
+    out_slots: list[HashSlot] = []
     for ha, hb, loc, plat, bi in src_arch.hashes:
         if bi == HASH_EMPTY:
             out_slots.append((M32, M32, 0xFFFF, 0xFFFF, HASH_EMPTY))
@@ -576,6 +606,7 @@ def rebuild_w3x_preserving_unknowns(
     attr_bi = append_block("(attributes)", attr_bytes, encrypted=True)
     insert_slot("(attributes)", attr_bi)
 
+    out_slots = _compact_full_table(out_slots, known_names + ["(listfile)", "(attributes)"])
     hash_pos = len(body)
     packed_hashes = b"".join(struct.pack("<IIHHI", *slot) for slot in out_slots)
     body.extend(encrypt(packed_hashes, hash_string("(hash table)", HASH_KEY)))
@@ -596,7 +627,7 @@ def rebuild_w3x_preserving_unknowns(
         shift,
         hash_pos,
         block_pos,
-        hash_size,
+        len(out_slots),
         len(blocks),
     )
     return prefix + bytes(body)

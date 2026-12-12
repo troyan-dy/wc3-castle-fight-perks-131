@@ -9,7 +9,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 
 BASE_MAP_FILENAME = "Castle_Fight_Perks_Edition_v10.23.w3x"
@@ -284,15 +283,12 @@ def write_version(version: SemVer | str, version_file: Path | None = None) -> Se
 
 
 def import_wc3mcp_modules():
-    uv_root = Path.home() / "AppData" / "Local" / "uv" / "cache" / "archive-v0"
-    for p in sorted(uv_root.glob("*/wc3mcp/formats/blp.py")):
-        pkg_root = str(p.parents[2])
-        if pkg_root not in sys.path:
-            sys.path.insert(0, pkg_root)
+    try:
         from wc3mcp.formats import blp
         from wc3mcp.mpq.reader import Archive as Wc3Reader
-        return blp, Wc3Reader
-    raise RuntimeError(f"Could not find wc3mcp under {uv_root}")
+    except ModuleNotFoundError as exc:
+        raise RuntimeError("Run python -m pip install --no-deps -r requirements.txt with Python 3.13") from exc
+    return blp, Wc3Reader
 
 
 def find_built_map(
@@ -325,7 +321,7 @@ def git_info(root: Path | None = None) -> dict[str, object]:
             stderr=subprocess.DEVNULL,
         ).strip()
         commit = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
+            ["git", "rev-parse", "HEAD"],
             cwd=str(repo_root),
             text=True,
             stderr=subprocess.DEVNULL,

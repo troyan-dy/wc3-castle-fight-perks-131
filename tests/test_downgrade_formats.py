@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import struct
 import sys
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
 
@@ -257,6 +258,114 @@ class DowngradeFormatsTests(unittest.TestCase):
         out = dfmt.sanitize_objmods_for_131(w.getvalue(), "w3u")
         om = objmods.parse(out, levels=False)
         self.assertEqual(om.custom[0].mods[0].value, "small")
+
+    def test_recover_dds_paths_decodes_wurst_c_strings(self) -> None:
+        def encode_c(k: int, text: bytes) -> bytes:
+            hex_s = "".join(
+                f"{b ^ ((k + j * 131) & 0xFF):02x}" for j, b in enumerate(text, 1)
+            )
+            return f'_c({k},"{hex_s}")'.encode("ascii")
+
+        lua_payload = (
+            encode_c(144, b"originalMinimap.dds")
+            + b" "
+            + encode_c(42, b"ReplaceableTextures\\CommandButtons\\BTNfoo.blp")
+        )
+        sk_lua = (0, len(lua_payload), len(lua_payload), ma.F_EXISTS)
+        sk_mini = (100, 16, 16, ma.F_EXISTS)
+        sk_btn = (200, 16, 16, ma.F_EXISTS)
+        blocks = [
+            ma.Block(*sk_lua),
+            ma.Block(*sk_mini),
+            ma.Block(*sk_btn),
+        ]
+        hashes = [
+            (ma.hash_string("war3map.lua", ma.HASH_A), ma.hash_string("war3map.lua", ma.HASH_B), 0, 0, 0),
+            (ma.hash_string("originalMinimap.dds", ma.HASH_A), ma.hash_string("originalMinimap.dds", ma.HASH_B), 0, 0, 1),
+            (
+                ma.hash_string("ReplaceableTextures\\CommandButtons\\BTNfoo.dds", ma.HASH_A),
+                ma.hash_string("ReplaceableTextures\\CommandButtons\\BTNfoo.dds", ma.HASH_B),
+                0,
+                0,
+                2,
+            ),
+        ]
+        fake_arch = SimpleNamespace(hashes=hashes, blocks=blocks)
+        valid_spans = {
+            sk_lua: lua_payload,
+            sk_mini: b"DDS minimap_stub",
+            sk_btn: b"DDS btnfoo_stub!",
+        }
+        matched = dfmt.recover_dds_paths(fake_arch, valid_spans=valid_spans)
+        self.assertEqual(matched.get(sk_mini), ["originalMinimap.dds"])
+        self.assertIn("ReplaceableTextures\\CommandButtons\\BTNfoo.dds", matched.get(sk_btn, []))
+
+    def test_recover_dds_paths_extensionless_and_disbtn_synthesis(self) -> None:
+        def encode_c(k: int, text: bytes) -> bytes:
+            hex_s = "".join(
+                f"{b ^ ((k + j * 131) & 0xFF):02x}" for j, b in enumerate(text, 1)
+            )
+            return f'_c({k},"{hex_s}")'.encode("ascii")
+
+        lua_payload = (
+            encode_c(91, b"income-bg")
+            + b" "
+            + encode_c(77, b"icon-info")
+            + b" local x = 'BTNpick-later' local y = 'bar-low'"
+        )
+        sk_lua = (0, len(lua_payload), len(lua_payload), ma.F_EXISTS)
+        stems = ["income-bg.dds", "icon-info.dds", "BTNpick-later.dds", "bar-low.dds"]
+        blocks = [ma.Block(*sk_lua)]
+        hashes = [
+            (ma.hash_string("war3map.lua", ma.HASH_A), ma.hash_string("war3map.lua", ma.HASH_B), 0, 0, 0),
+        ]
+        valid_spans = {sk_lua: lua_payload}
+        sk_by_name = {}
+        for idx, stem in enumerate(stems, 1):
+            sk = (idx * 100, 16, 16, ma.F_EXISTS)
+            blocks.append(ma.Block(*sk))
+            hashes.append((ma.hash_string(stem, ma.HASH_A), ma.hash_string(stem, ma.HASH_B), 0, 0, idx))
+            valid_spans[sk] = b"DDS stub_payload_" + stem.encode("ascii")
+            sk_by_name[stem] = sk
+        fake_arch = SimpleNamespace(hashes=hashes, blocks=blocks)
+        matched = dfmt.recover_dds_paths(fake_arch, valid_spans=valid_spans)
+        for stem, sk in sk_by_name.items():
+            self.assertEqual(matched.get(sk), [stem])
+
+        # Verify CommandButtons .tga rewrite preserves PathTextures .tga
+        import_wc3mcp_modules()
+        from wc3mcp.formats import objmods
+
+        w = dfmt._BinWriter()
+        w.pack("i", 2)
+        w.pack("i", 0)
+        w.pack("i", 1)
+        w.raw(b"hfoo" + b"n020")
+        w.pack("i", 2)
+        for mid, val in (
+            (b"uico", r"ReplaceableTextures\CommandButtons\BTNAvengingAssassin.tga"),
+            (b"upat", r"PathTextures\4x4SimpleSolid.tga"),
+        ):
+            w.raw(mid)
+            w.pack("i", 3)
+            w.cstr(val)
+            w.raw(b"\x00\x00\x00\x00")
+        sanitized = dfmt.sanitize_objmods_for_131(w.getvalue(), "w3u")
+        om = objmods.parse(sanitized, levels=False)
+        mods = {m.id: m.value for m in om.custom[0].mods}
+        self.assertEqual(mods[b"uico"], r"ReplaceableTextures\CommandButtons\BTNAvengingAssassin.blp")
+        self.assertEqual(mods[b"upat"], r"PathTextures\4x4SimpleSolid.tga")
+
+        # Verify DISBTN synthesis darkens RGB and produces valid BLP1
+        buf = io.BytesIO()
+        Image.new("RGBA", (64, 64), (200, 100, 50, 255)).save(buf, format="DDS")
+        btn_blp = dfmt.convert_dds_to_blp1(buf.getvalue())
+        dis_blp = dfmt.synthesize_disbtn_blp1(btn_blp)
+        self.assertEqual(dis_blp[:4], b"BLP1")
+        blp_mod, _ = import_wc3mcp_modules()
+        px = blp_mod.decode(dis_blp).getpixel((32, 32))
+        self.assertLess(px[0], 110)
+        self.assertGreater(px[0], 40)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-12
+
+Download `CastleFight_Perks_131_v1.1.7.w3x` and copy it to `Documents\Warcraft III\Maps\Download\`. This is an unofficial port for Warcraft III 1.31.1.
+
+### Performance
+- Median time to the ready button fell from 31.08 s to 16.76 s in five alternating launches per version on the test PC.
+- Compact the MPQ index so Warcraft III scans fewer entries when looking up missing assets. Preserve each distinct file mapping, including files without known names.
+- Run the existing neutral dummy's ability preload during map loading to avoid blocking the first playable seconds.
+
+### Build and verification
+- Pin the Python dependencies and add a GitHub release command that validates the package and pushed tag.
+- Verified the draft, human and bot construction, gate exit, spell effect, and solo timeout in Warcraft III 1.31.1.
+
+## [1.1.6] - 2026-12-12
+
+### Fixed
+- Give the console frame zero bounds so Warcraft III 1.31.1 sends clicks on the battlefield to the game. The frame still anchors custom menus and HUD controls.
+
+### Changed
+- The live test targets its own Warcraft III process and checks for a drafted structure built by the East bot.
+
+## [1.1.5] - 2026-12-12
+
+### Fixed
+- Keep the draft frame hidden during perk voting and ban selection in Warcraft III 1.31.1. Restore it when the ban screens close so the building draft can receive clicks.
+- Process every pending frame in a deferred Z-order update.
+- Keep waypoints added by order events and advance each active unit at most once per queue tick.
+
+### Changed
+- The live test accepts an explicit map, prints its SHA-256, handles overwritten game logs, and checks draft frame visibility across the ban and building draft phases.
+
+## [1.1.4] - 2026-12-11
+
+### Fixed
+- Fixed unclickable/dimmed menus and Z-order occlusion in WC3 1.31.1 (`tools/lua_compat.py`): configured `__cf131_getConsoleBackdrop()` with explicit full-screen bounds `(0.0, 0.6)` size `(0.8, 0.6)` and `BlzFrameSetEnable(box, false)` so it passes mouse input through, and replaced the no-op `BlzFrameSetLevel` with a safe Z-order manager that sorts dirty created container children in descending `(level, seq)` order via `__cf131_origSetParent` (flushing via both a shared `0.00s` timer and `BlzFrameSetVisible(..., true)`) without calling the crashing 1.31.1 native `BlzFrameSetLevel`.
+- Fixed the neon-green Multiboard box by returning `nil` for `"HumanBoardBackdrop"` in `BlzCreateFrame` so WC3's stock `MultiboardBackdrop` renders cleanly inside `SIMPLEFRAME` `MultiboardListContainer`.
+- Fixed Round 1 `war3map.lua:1230: C stack overflow`, units stuck at the West/East gate archways, and Necromancers (`u005`) not casting `Raise Dead` (`A01Y`) by replacing the naive order shims with a reentry-guarded `BlzUnitClearOrders(u, onlyQueued)` (honoring `onlyQueued` without issuing `851972`) and a Reforged-compatible prepend multi-waypoint queue for `BlzQueuePointOrderById`, `BlzQueueTargetOrderById`, and `BlzQueueImmediateOrderById` (advancing on a `0.20s` timer when idle or within `96` units of a point waypoint, while preserving queued paths across autocast toggle orders `852198`/`852199`).
+- Fixed `-fill1` bot controller and draft registration race in `WARMUP_SOLO_TAIL_HOOK` by wrapping `uz` to immediately set `MAP_CONTROL_COMPUTER` (preserving `PLAYER_SLOT_STATE_EMPTY`) and register added bots with `DraftController_DraftController_addPlayer` without waiting for the `0.5s` timer.
+
+### Changed
+- Added mandatory silent WC3 launches (`_muted_wc3_preferences()` with crash-safe `.cf131.bak` backup/restore, opt-out via `--with-sound`) to `tools/live_test_131.py` covering both live probes and `--unprobed-smoke`.
+- Upgraded `tools/live_test_131.py` to test authentic 1-human + 1-bot (`-fill1`), real Win32 `PostMessageW` hover+click on `NewPerks_BanGrid`, Z-order sort count (`z_sorts > 0`), `ConsoleUIBackdrop` bounds/pass-through (`0.8000x0.6000`, `enable=false`), `HumanBoardBackdrop` returning `nil`, Round 1 `max_order_depth <= 4`, West gate exit (`u005_max_x > -1900`), and Necromancer `A01Y` casting (`necro_cast >= 1`, `necro_eff >= 1`).
+- Updated `tools/verify_map.py` and `tests/test_lua_compat.py` to verify all v1.1.4 shims and guards.
+
+## [1.1.3] - 2026-12-11
+
+### Fixed
+- Fixed loading-screen "Press any key" freeze by replacing direct `ORIGIN_FRAME_GAME_UI` return in `BlzGetFrameByName("ConsoleUIBackdrop", ...)` and `__cf131_resolveOwner()` (`tools/lua_compat.py`) with a memoized `"FRAME"` proxy (`__cf131_getConsoleBackdrop()`) hidden (`BlzFrameSetVisible(box, false)`) during `main()` and revealed via a `0.00s` one-shot timer (`t=0.05s`), preserving native `BoxedTextBackgroundTemplate` resolution and `Z4=0.0175` text scaling.
+- Fixed 3-pack perk draft 4:3 overflow (`NewPerks_DraftReflow` hook in `tools/lua_compat.py`) so `ECc` (`0.7675`) + `HeroPickMenuBackdrop` + `BigBnetTextArea` stay cleanly inside `[0.005, 0.795] x [0.005, 0.595]`, and shifted `NewPerks_BanHud` (`NewPerks_BanHudCreate` hook, slot 6 ends at `0.453`) left of `IncomeUI` (`0.459`).
+- Added `BlzCreateFrame` fallback for `"HumanBoardBackdrop"` (`EscMenuControlBackdropTemplate`).
+- Recovered extensionless `.dds` UI/draft/bar textures (`income-bg.dds`, `icon-info.dds`, `BTNpick-later.dds`, `bar-low.dds`, `bar-mid.dds`, plus `BTNBallista`/`DISBTNBallista`) in `recover_dds_paths()` (`tools/downgrade_formats.py`), extended `__cf131_ddsToBlp(path)` to append `.blp` to extensionless leaves, rewrote `CommandButtons\*.tga` (`BTNAvengingAssassin.tga`, `BTNSkillz.tga`) -> `.blp` in `sanitize_objmods_for_131()`, and synthesized darkened `ReplaceableTextures\CommandButtonsDisabled\DISBTN*.blp` counterparts in `tools/build_map.py`.
+
+### Changed
+- Strengthened `tools/verify_map.py` (fixed `luacheck.check()` invocation, required newly recovered UI `.blp`s and `DISBTN`s, verified decoded `war3map.lua` texture literals and `CommandButtons` `.tga` sanitization).
+- Expanded `tools/live_test_131.py` with `f5_main`/`f5_t05` visibility assertions, Warmup/Ban/2-pack/3-pack Draft UI checks, building + perk pick tracking, Round 1 drafted building construction verification, and `--unprobed-smoke` mode.
+
+## [1.1.2] - 2026-12-11
+
+### Fixed
+- Restored invisible custom menu panels in WC3 1.31.1 by falling back `BlzGetFrameByName("ConsoleUIBackdrop", ...)` to `ORIGIN_FRAME_GAME_UI` / `"ConsoleUI"` when null, and falling back invalid non-nil `owner`/`parent` handles in `BlzCreateFrame`, `BlzCreateFrameByType`, `BlzCreateSimpleFrame`, and `BlzFrameSetParent`.
+- Decoded Wurst `_c(k, "hex")` XOR-obfuscated asset paths in `recover_dds_paths()` (`tools/downgrade_formats.py`), recovering `originalMinimap.dds`, UI panel textures (`bar-active.dds`, `bar-bg.dds`, `blu-bar.dds`, `btn-afk-check.dds`, `first-border.dds`, `grid-on.dds`, `grid-off.dds`, `grid.dds`), and `.blp`-aliased icons (`BTNGlassCannon.dds`, `BTNbird.dds`, `BTNportable-cloud-machine.dds`) as BLP1 assets.
+- Added `.dds` -> `.blp` runtime hooks in `tools/lua_compat.py` for `BlzChangeMinimapTerrainTex` and `CreateImage` alongside `BlzFrameSetTexture`, restoring the terrain minimap (`originalMinimap.blp`) over the preview cover art.
+
+### Changed
+- Added MPQ BLP1 verification in `tools/verify_map.py` for `originalMinimap.blp` and recovered UI textures.
+- Upgraded `tools/live_test_131.py` with `ConsoleUIBackdrop`/`f5`/minimap assertions, phase screenshot markers (`shot_warmup`, `shot_ban_vote`, `shot_draft`, `shot_round1`), desktop detection (`_current_desktop_name()`), and 40-byte `SendInput` PrtScn fallback.
+
 ## [1.1.1] - 2026-12-11
 
 ### Fixed

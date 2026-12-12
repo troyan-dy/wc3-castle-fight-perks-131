@@ -240,36 +240,175 @@ if BlzStartUnitAbilityCooldown == nil then
     function BlzStartUnitAbilityCooldown() end
 end
 -- WC3 1.31.1 crashes with ACCESS_VIOLATION in BlzFrameSetLevel on dynamically created frames.
+-- Overridden with a safe Z-order manager inside __CF131_FRAME_HOOKED below.
 function BlzFrameSetLevel() end
-if BlzUnitClearOrders == nil then
-    function BlzUnitClearOrders(u)
-        if u ~= nil and IssueImmediateOrderById ~= nil then
-            IssueImmediateOrderById(u, 851972)
+if not __CF131_ORDER_HOOKED then
+    __CF131_ORDER_HOOKED = true
+    local __cf131_orderQueues = setmetatable({}, {__mode = "k"})
+    local __cf131_orderQueueList = {}
+    local __cf131_trackedOrders = {}
+    local __cf131_orderQueueTimer = nil
+    local __cf131_orderReentry = 0
+    local __cf131_origIssueImm = IssueImmediateOrderById
+    local __cf131_origIssuePt = IssuePointOrderById
+    local __cf131_origIssueTgt = IssueTargetOrderById
+
+    local function __cf131_dispatchQueued(u, item)
+        if item == nil then return false end
+        item.started = true
+        if item.kind == "point" and __cf131_origIssuePt ~= nil then
+            return __cf131_origIssuePt(u, item.id, item.x, item.y)
+        elseif item.kind == "target" and __cf131_origIssueTgt ~= nil then
+            return __cf131_origIssueTgt(u, item.id, item.target)
+        elseif item.kind == "imm" and __cf131_origIssueImm ~= nil then
+            return __cf131_origIssueImm(u, item.id)
         end
+        return false
     end
-end
-if BlzQueuePointOrderById == nil then
+
+    local function __cf131_flushOrderUnit(u)
+        local q = __cf131_orderQueues[u]
+        if q == nil or #q == 0 then
+            __cf131_orderQueues[u] = nil
+            return false
+        end
+        if (GetUnitTypeId ~= nil and GetUnitTypeId(u) == 0) or (UnitAlive ~= nil and not UnitAlive(u)) then
+            __cf131_orderQueues[u] = nil
+            return false
+        end
+        local cur = GetUnitCurrentOrder ~= nil and GetUnitCurrentOrder(u) or 0
+        if cur ~= 0 then
+            local front = q[1]
+            if front ~= nil and front.kind == "point" and front.started and GetUnitX ~= nil and GetUnitY ~= nil then
+                local dx = GetUnitX(u) - front.x
+                local dy = GetUnitY(u) - front.y
+                if (dx * dx + dy * dy) <= 96 * 96 then
+                    table.remove(q, 1)
+                else
+                    return true
+                end
+            else
+                return true
+            end
+        else
+            if q[1] ~= nil and q[1].started then
+                table.remove(q, 1)
+            end
+        end
+        local nxt = q[1]
+        if nxt == nil then
+            __cf131_orderQueues[u] = nil
+            return false
+        end
+        __cf131_dispatchQueued(u, nxt)
+        return true
+    end
+
+    local function __cf131_ensureOrderTimer()
+        if __cf131_orderQueueTimer ~= nil or CreateTimer == nil or TimerStart == nil then
+            return
+        end
+        __cf131_orderQueueTimer = CreateTimer()
+        TimerStart(__cf131_orderQueueTimer, 0.20, true, function()
+            local list = __cf131_orderQueueList
+            local initialCount = #list
+            local kept = 0
+            for i = 1, initialCount do
+                local u = list[i]
+                if __cf131_flushOrderUnit(u) then
+                    kept = kept + 1
+                    list[kept] = u
+                else
+                    __cf131_trackedOrders[u] = nil
+                end
+            end
+            -- Native order events can append new units during the scan.
+            local count = #list
+            table.move(list, initialCount + 1, count, kept + 1)
+            for i = kept + count - initialCount + 1, count do
+                list[i] = nil
+            end
+        end)
+    end
+
+    local function __cf131_enqueueOrder(u, entry)
+        local q = __cf131_orderQueues[u]
+        if q == nil then
+            q = {}
+            __cf131_orderQueues[u] = q
+        end
+        if not __cf131_trackedOrders[u] then
+            __cf131_trackedOrders[u] = true
+            __cf131_orderQueueList[#__cf131_orderQueueList + 1] = u
+            __cf131_ensureOrderTimer()
+        end
+        table.insert(q, 1, entry)
+        if not q._armed then
+            if CreateTimer ~= nil and TimerStart ~= nil then
+                q._armed = true
+                local tm = CreateTimer()
+                TimerStart(tm, 0.0, false, function()
+                    if DestroyTimer ~= nil then DestroyTimer(tm) end
+                    q._armed = nil
+                    if __cf131_orderQueues[u] == q and #q > 0 and not q[1].started then
+                        __cf131_dispatchQueued(u, q[1])
+                    end
+                end)
+            else
+                __cf131_dispatchQueued(u, q[1])
+            end
+        end
+        return true
+    end
+
+    function BlzUnitClearOrders(u, onlyQueued)
+        if u == nil then return false end
+        __cf131_orderQueues[u] = nil
+        if onlyQueued or __cf131_orderReentry > 0 then
+            return true
+        end
+        if __cf131_origIssueImm ~= nil then
+            __cf131_orderReentry = __cf131_orderReentry + 1
+            pcall(__cf131_origIssueImm, u, 851972)
+            __cf131_orderReentry = __cf131_orderReentry - 1
+        end
+        return true
+    end
+
     function BlzQueuePointOrderById(u, orderId, x, y)
-        if u ~= nil and IssuePointOrderById ~= nil then
-            return IssuePointOrderById(u, orderId, x, y)
-        end
-        return false
+        if u == nil or __cf131_origIssuePt == nil then return false end
+        return __cf131_enqueueOrder(u, {kind = "point", id = orderId, x = x, y = y, started = false})
     end
-end
-if BlzQueueTargetOrderById == nil then
+
     function BlzQueueTargetOrderById(u, orderId, target)
-        if u ~= nil and target ~= nil and IssueTargetOrderById ~= nil then
-            return IssueTargetOrderById(u, orderId, target)
-        end
-        return false
+        if u == nil or target == nil or __cf131_origIssueTgt == nil then return false end
+        return __cf131_enqueueOrder(u, {kind = "target", id = orderId, target = target, started = false})
     end
-end
-if BlzQueueImmediateOrderById == nil then
+
     function BlzQueueImmediateOrderById(u, orderId)
-        if u ~= nil and IssueImmediateOrderById ~= nil then
-            return IssueImmediateOrderById(u, orderId)
+        if u == nil or __cf131_origIssueImm == nil then return false end
+        return __cf131_enqueueOrder(u, {kind = "imm", id = orderId, started = false})
+    end
+
+    if __cf131_origIssuePt ~= nil then
+        function IssuePointOrderById(u, orderId, x, y)
+            if u ~= nil then __cf131_orderQueues[u] = nil end
+            return __cf131_origIssuePt(u, orderId, x, y)
         end
-        return false
+    end
+    if __cf131_origIssueTgt ~= nil then
+        function IssueTargetOrderById(u, orderId, target)
+            if u ~= nil then __cf131_orderQueues[u] = nil end
+            return __cf131_origIssueTgt(u, orderId, target)
+        end
+    end
+    if __cf131_origIssueImm ~= nil then
+        function IssueImmediateOrderById(u, orderId)
+            if u ~= nil and orderId ~= 852198 and orderId ~= 852199 then
+                __cf131_orderQueues[u] = nil
+            end
+            return __cf131_origIssueImm(u, orderId)
+        end
     end
 end
 if BlzGetEventIsAttack == nil then
@@ -315,14 +454,38 @@ if not __CF131_WEAPON_HOOKED then
     BlzSetUnitWeaponRealField = __cf131_wrapWeaponSetter(BlzSetUnitWeaponRealField)
     BlzSetUnitWeaponStringField = __cf131_wrapWeaponSetter(BlzSetUnitWeaponStringField)
 end
+local function __cf131_ddsToBlp(path)
+    if type(path) ~= "string" or path == "" then
+        return path
+    end
+    if string.lower(string.sub(path, -4)) == ".dds" then
+        return string.sub(path, 1, -5) .. ".blp"
+    end
+    local leaf = string.match(path, "([^/\\\\]+)$") or path
+    if not string.find(leaf, ".", 1, true) then
+        return path .. ".blp"
+    end
+    return path
+end
 if BlzFrameSetTexture ~= nil and not __CF131_TEX_HOOKED then
     __CF131_TEX_HOOKED = true
     local __cf131_origSetTexture = BlzFrameSetTexture
     function BlzFrameSetTexture(frame, texFile, flag, blend)
-        if type(texFile) == "string" and string.lower(string.sub(texFile, -4)) == ".dds" then
-            texFile = string.sub(texFile, 1, -5) .. ".blp"
-        end
-        return __cf131_origSetTexture(frame, texFile, flag, blend)
+        return __cf131_origSetTexture(frame, __cf131_ddsToBlp(texFile), flag, blend)
+    end
+end
+if BlzChangeMinimapTerrainTex ~= nil and not __CF131_MINIMAP_HOOKED then
+    __CF131_MINIMAP_HOOKED = true
+    local __cf131_origChangeMinimap = BlzChangeMinimapTerrainTex
+    function BlzChangeMinimapTerrainTex(texFile)
+        return __cf131_origChangeMinimap(__cf131_ddsToBlp(texFile))
+    end
+end
+if CreateImage ~= nil and not __CF131_IMAGE_HOOKED then
+    __CF131_IMAGE_HOOKED = true
+    local __cf131_origCreateImage = CreateImage
+    function CreateImage(file, ...)
+        return __cf131_origCreateImage(__cf131_ddsToBlp(file), ...)
     end
 end
 if BlzCreateFrame ~= nil and not __CF131_FRAME_HOOKED then
@@ -331,10 +494,23 @@ if BlzCreateFrame ~= nil and not __CF131_FRAME_HOOKED then
     local __cf131_origCreateFrameByType = BlzCreateFrameByType
     local __cf131_origCreateSimpleFrame = BlzCreateSimpleFrame
     local __cf131_origSetParent = BlzFrameSetParent
+    local __cf131_origSetVisible = BlzFrameSetVisible
+    local __cf131_origGetFrameByName = BlzGetFrameByName
     local __cf131_children = setmetatable({}, {__mode = "k"})
     local __cf131_parent = setmetatable({}, {__mode = "k"})
+    local __cf131_created = setmetatable({}, {__mode = "k"})
+    local __cf131_level = setmetatable({}, {__mode = "k"})
+    local __cf131_seqMap = setmetatable({}, {__mode = "k"})
+    local __cf131_dirty = setmetatable({}, {__mode = "k"})
+    local __cf131_dirtyList = {}
+    local __cf131_noSort = setmetatable({}, {__mode = "k"})
     local __cf131_tocLoaded = false
     local __cf131_seq = 0
+    local __cf131_zSeq = 0
+    local __cf131_zReady = (TimerStart == nil)
+    local __cf131_zFlushArmed = false
+    local __cf131_zInitArmed = false
+    __cf131_zSorts = 0
     local __cf131_txtScales = {h1=1.5, h2=1.3, h3=1.15, h4=1.0, h5=0.9, p=0.8, p2=0.65, p3=0.5}
 
     local function __cf131_validFrame(fh)
@@ -343,32 +519,225 @@ if BlzCreateFrame ~= nil and not __CF131_FRAME_HOOKED then
         return true
     end
 
+    local function __cf131_defaultGameUI()
+        if BlzGetOriginFrame ~= nil and ORIGIN_FRAME_GAME_UI ~= nil then
+            local ui = BlzGetOriginFrame(ORIGIN_FRAME_GAME_UI, 0)
+            if __cf131_validFrame(ui) then
+                return ui
+            end
+        end
+        return nil
+    end
+
+    local __cf131_consoleBackdrop = nil
+
+    local function __cf131_markSpecialNoSort()
+        local gui = __cf131_defaultGameUI()
+        if gui ~= nil then __cf131_noSort[gui] = true end
+        if __cf131_origGetFrameByName ~= nil then
+            local cui = __cf131_origGetFrameByName("ConsoleUI", 0)
+            if __cf131_validFrame(cui) then __cf131_noSort[cui] = true end
+            local mlc = __cf131_origGetFrameByName("MultiboardListContainer", 0)
+            if __cf131_validFrame(mlc) then __cf131_noSort[mlc] = true end
+        end
+        if __cf131_validFrame(__cf131_consoleBackdrop) then
+            __cf131_noSort[__cf131_consoleBackdrop] = true
+        end
+    end
+
+    local function __cf131_sortParent(p)
+        if not __cf131_validFrame(p) or not __cf131_created[p] or __cf131_noSort[p] or not __cf131_dirty[p] then
+            return
+        end
+        __cf131_dirty[p] = nil
+        local list = __cf131_children[p]
+        if list == nil or #list < 2 or __cf131_origSetParent == nil then
+            return
+        end
+        local sorted = {}
+        for i = 1, #list do
+            sorted[i] = list[i]
+        end
+        table.sort(sorted, function(a, b)
+            local la = __cf131_level[a] or 0
+            local lb = __cf131_level[b] or 0
+            if la ~= lb then return la > lb end
+            return (__cf131_seqMap[a] or 0) > (__cf131_seqMap[b] or 0)
+        end)
+        for i = 1, #sorted do
+            local c = sorted[i]
+            if __cf131_validFrame(c) then
+                __cf131_origSetParent(c, p)
+            end
+        end
+        __cf131_zSorts = __cf131_zSorts + 1
+    end
+
+    local function __cf131_flushDirty()
+        if not __cf131_zReady then return end
+        __cf131_markSpecialNoSort()
+        local batch = __cf131_dirtyList
+        __cf131_dirtyList = {}
+        for i = 1, #batch do
+            __cf131_sortParent(batch[i])
+        end
+    end
+
+    local function __cf131_scheduleZFlush()
+        if not __cf131_zReady or __cf131_zFlushArmed then return end
+        if CreateTimer ~= nil and TimerStart ~= nil then
+            __cf131_zFlushArmed = true
+            local tm = CreateTimer()
+            TimerStart(tm, 0.0, false, function()
+                if DestroyTimer ~= nil then DestroyTimer(tm) end
+                __cf131_zFlushArmed = false
+                __cf131_flushDirty()
+            end)
+        else
+            __cf131_flushDirty()
+        end
+    end
+
+    local function __cf131_markDirty(p)
+        if not __cf131_validFrame(p) or not __cf131_created[p] or __cf131_noSort[p] then
+            return
+        end
+        if not __cf131_dirty[p] then
+            __cf131_dirty[p] = true
+            __cf131_dirtyList[#__cf131_dirtyList + 1] = p
+        end
+        if __cf131_zReady then
+            __cf131_scheduleZFlush()
+        elseif not __cf131_zInitArmed and CreateTimer ~= nil and TimerStart ~= nil then
+            __cf131_zInitArmed = true
+            local tm = CreateTimer()
+            TimerStart(tm, 0.0, false, function()
+                if DestroyTimer ~= nil then DestroyTimer(tm) end
+                __cf131_zReady = true
+                __cf131_flushDirty()
+            end)
+        end
+    end
+
+    local function __cf131_sortSubtree(fh)
+        if not __cf131_validFrame(fh) then return end
+        local p = __cf131_parent[fh]
+        if p ~= nil then __cf131_sortParent(p) end
+        __cf131_sortParent(fh)
+        local list = __cf131_children[fh]
+        if list ~= nil then
+            for i = 1, #list do
+                __cf131_sortSubtree(list[i])
+            end
+        end
+    end
+
+    local function __cf131_getConsoleBackdrop()
+        if __cf131_validFrame(__cf131_consoleBackdrop) then
+            return __cf131_consoleBackdrop
+        end
+        local parent = __cf131_defaultGameUI()
+        if parent == nil and __cf131_origGetFrameByName ~= nil then
+            local cui = __cf131_origGetFrameByName("ConsoleUI", 0)
+            if __cf131_validFrame(cui) then
+                parent = cui
+            end
+        end
+        if parent ~= nil and __cf131_origCreateFrameByType ~= nil then
+            local box = __cf131_origCreateFrameByType("FRAME", "__cf131_ConsoleUIBackdrop", parent, "", 0)
+            if __cf131_validFrame(box) then
+                __cf131_consoleBackdrop = box
+                __cf131_noSort[box] = true
+                if BlzFrameClearAllPoints ~= nil then BlzFrameClearAllPoints(box) end
+                if BlzFrameSetAbsPoint ~= nil and FRAMEPOINT_TOPLEFT ~= nil then
+                    BlzFrameSetAbsPoint(box, FRAMEPOINT_TOPLEFT, 0.0, 0.6)
+                end
+                -- A full-sized FRAME swallows world clicks in 1.31.1 even when disabled.
+                if BlzFrameSetSize ~= nil then BlzFrameSetSize(box, 0.0, 0.0) end
+                if BlzFrameSetEnable ~= nil then BlzFrameSetEnable(box, false) end
+                if BlzFrameSetVisible ~= nil then
+                    BlzFrameSetVisible(box, false)
+                end
+                if CreateTimer ~= nil and TimerStart ~= nil then
+                    local tm = CreateTimer()
+                    TimerStart(tm, 0.0, false, function()
+                        if DestroyTimer ~= nil then DestroyTimer(tm) end
+                        __cf131_zReady = true
+                        __cf131_flushDirty()
+                        if BlzFrameSetVisible ~= nil and __cf131_validFrame(box) then
+                            BlzFrameSetVisible(box, true)
+                        end
+                    end)
+                else
+                    __cf131_zReady = true
+                    __cf131_flushDirty()
+                    if BlzFrameSetVisible ~= nil then
+                        BlzFrameSetVisible(box, true)
+                    end
+                end
+                return box
+            end
+        end
+        return parent
+    end
+
+    local function __cf131_resolveOwner(owner)
+        if owner ~= nil and not __cf131_validFrame(owner) then
+            local box = __cf131_getConsoleBackdrop()
+            if box ~= nil then
+                return box
+            end
+        end
+        return owner
+    end
+
     local function __cf131_attachChild(fh, owner)
-        if not __cf131_validFrame(fh) or owner == nil then return fh end
+        if not __cf131_validFrame(fh) then return fh end
+        if __cf131_seqMap[fh] == nil then
+            __cf131_zSeq = __cf131_zSeq + 1
+            __cf131_seqMap[fh] = __cf131_zSeq
+        end
+        if owner == nil then return fh end
         local prev = __cf131_parent[fh]
-        if prev == owner then return fh end
-        if prev ~= nil then
-            local plist = __cf131_children[prev]
-            if plist ~= nil then
-                for i = 1, #plist do
-                    if plist[i] == fh then
-                        table.remove(plist, i)
-                        break
+        if prev ~= owner then
+            if prev ~= nil then
+                local plist = __cf131_children[prev]
+                if plist ~= nil then
+                    for i = 1, #plist do
+                        if plist[i] == fh then
+                            table.remove(plist, i)
+                            break
+                        end
                     end
                 end
             end
+            local list = __cf131_children[owner]
+            if list == nil then
+                list = {}
+                __cf131_children[owner] = list
+            end
+            list[#list + 1] = fh
+            __cf131_parent[fh] = owner
         end
-        local list = __cf131_children[owner]
-        if list == nil then
-            list = {}
-            __cf131_children[owner] = list
-        end
-        list[#list + 1] = fh
-        __cf131_parent[fh] = owner
+        __cf131_markDirty(owner)
         return fh
     end
 
+    if __cf131_origGetFrameByName ~= nil then
+        function BlzGetFrameByName(name, createContext)
+            local fh = __cf131_origGetFrameByName(name, createContext)
+            if not __cf131_validFrame(fh) and name == "ConsoleUIBackdrop" then
+                local box = __cf131_getConsoleBackdrop()
+                if box ~= nil then
+                    fh = box
+                end
+            end
+            return fh
+        end
+    end
+
     function BlzCreateFrame(name, owner, priority, createContext)
+        owner = __cf131_resolveOwner(owner)
         local fh = __cf131_origCreateFrame(name, owner, priority, createContext)
         if not __cf131_validFrame(fh) and __cf131_origCreateFrameByType ~= nil then
             if name == "BoxedTextBackgroundTemplate" then
@@ -385,6 +754,8 @@ if BlzCreateFrame ~= nil and not __CF131_FRAME_HOOKED then
                         "EscMenuControlBackdropTemplate", createContext or 0
                     )
                 end
+            elseif name == "HumanBoardBackdrop" then
+                return nil
             elseif name == "button" or name == "GeneralButton" then
                 __cf131_seq = __cf131_seq + 1
                 fh = __cf131_origCreateFrameByType(
@@ -404,23 +775,53 @@ if BlzCreateFrame ~= nil and not __CF131_FRAME_HOOKED then
                 end
             end
         end
+        if __cf131_validFrame(fh) then
+            __cf131_created[fh] = true
+        end
         return __cf131_attachChild(fh, owner)
     end
 
     if __cf131_origCreateFrameByType ~= nil then
         function BlzCreateFrameByType(typeName, name, owner, inherits, createContext)
-            return __cf131_attachChild(__cf131_origCreateFrameByType(typeName, name, owner, inherits, createContext), owner)
+            owner = __cf131_resolveOwner(owner)
+            local fh = __cf131_origCreateFrameByType(typeName, name, owner, inherits, createContext)
+            if __cf131_validFrame(fh) then
+                __cf131_created[fh] = true
+            end
+            return __cf131_attachChild(fh, owner)
         end
     end
     if __cf131_origCreateSimpleFrame ~= nil then
         function BlzCreateSimpleFrame(name, owner, createContext)
-            return __cf131_attachChild(__cf131_origCreateSimpleFrame(name, owner, createContext), owner)
+            owner = __cf131_resolveOwner(owner)
+            local fh = __cf131_origCreateSimpleFrame(name, owner, createContext)
+            if __cf131_validFrame(fh) then
+                __cf131_noSort[fh] = true
+            end
+            return __cf131_attachChild(fh, owner)
         end
     end
     if __cf131_origSetParent ~= nil then
         function BlzFrameSetParent(frame, parent)
+            parent = __cf131_resolveOwner(parent)
             __cf131_origSetParent(frame, parent)
             __cf131_attachChild(frame, parent)
+        end
+    end
+    function BlzFrameSetLevel(fh, level)
+        if not __cf131_validFrame(fh) then return end
+        __cf131_level[fh] = level
+        local p = __cf131_parent[fh]
+        if p ~= nil then
+            __cf131_markDirty(p)
+        end
+    end
+    if __cf131_origSetVisible ~= nil then
+        function BlzFrameSetVisible(fh, flag)
+            if flag and __cf131_zReady and __cf131_validFrame(fh) then
+                __cf131_sortSubtree(fh)
+            end
+            return __cf131_origSetVisible(fh, flag)
         end
     end
     if BlzFrameGetChildrenCount == nil then
@@ -674,6 +1075,56 @@ local function __cf131_installWarmupHooks()
             end
         end
     end
+    if type(uz) == "function" and not __CF131_FILL_HOOKED then
+        __CF131_FILL_HOOKED = true
+        local origUz = uz
+        function uz(cp, n)
+            local beforeTeam = {}
+            if Player ~= nil and IsPlayerInForce ~= nil then
+                for pid = 0, 11 do
+                    local p = Player(pid)
+                    if p ~= nil then
+                        beforeTeam[pid] = (M5 ~= nil and IsPlayerInForce(p, M5))
+                            or (L5 ~= nil and IsPlayerInForce(p, L5))
+                    end
+                end
+            end
+            local r = origUz(cp, n)
+            if Player ~= nil and IsPlayerInForce ~= nil then
+                local addPlayer = _h["DraftController_DraftController_addPlayer"]
+                local getState = _h["DraftController_DraftController_getStateFor"]
+                for pid = 0, 11 do
+                    local p = Player(pid)
+                    if p ~= nil and not beforeTeam[pid] then
+                        local team = nil
+                        if M5 ~= nil and IsPlayerInForce(p, M5) then
+                            team = M5
+                        elseif L5 ~= nil and IsPlayerInForce(p, L5) then
+                            team = L5
+                        end
+                        if team ~= nil then
+                            if SetPlayerController ~= nil and MAP_CONTROL_COMPUTER ~= nil
+                               and not __cf131_isHumanPlaying(p) then
+                                pcall(SetPlayerController, p, MAP_CONTROL_COMPUTER)
+                            end
+                            if Mgb ~= nil and type(addPlayer) == "function" then
+                                local hasState = false
+                                if type(getState) == "function" then
+                                    local okS, st = pcall(getState, Mgb, p)
+                                    hasState = okS and st ~= nil
+                                end
+                                local hasE3 = type(E3) == "table" and E3[pid] ~= nil
+                                if not hasState and not hasE3 then
+                                    pcall(addPlayer, Mgb, p, team)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            return r
+        end
+    end
     __CF131_BN_PATCHED = bnCount
     __CF131_LM_PATCHED = lmCount
 end
@@ -688,6 +1139,108 @@ else
     __cf131_installWarmupHooks()
 end
 -- END WC3 1.31.1 SOLO & LOBBY-BOT WARMUP GUARD HOOK
+"""
+
+UI_LAYOUT_TAIL_HOOK = """
+-- BEGIN WC3 1.31.1 UI LAYOUT 4:3 CLAMP HOOK
+if type(NewPerks_DraftReflow) == "function" and not __CF131_REFLOW_HOOKED then
+    __CF131_REFLOW_HOOKED = true
+    local __cf131_origReflow = NewPerks_DraftReflow
+    function NewPerks_DraftReflow(screen, threeMode)
+        local r = __cf131_origReflow(screen, threeMode)
+        if screen ~= nil and screen.ECc ~= nil and BlzFrameClearAllPoints ~= nil and BlzFrameSetAbsPoint ~= nil then
+            local base = screen.ECc
+            local bg = (BlzFrameGetChildrenCount ~= nil and BlzFrameGetChildrenCount(base) > 0)
+                and BlzFrameGetChild(base, 0) or nil
+            local chatBox = (screen.kDc ~= nil and BlzFrameGetChildrenCount ~= nil and BlzFrameGetChildrenCount(screen.kDc) > 0)
+                and BlzFrameGetChild(screen.kDc, 0) or nil
+            if threeMode then
+                BlzFrameClearAllPoints(base)
+                BlzFrameSetAbsPoint(base, FRAMEPOINT_TOP, 0.400, 0.440)
+                if bg ~= nil and BlzFrameSetAllPoints ~= nil then
+                    BlzFrameClearAllPoints(bg)
+                    BlzFrameSetAllPoints(bg, base)
+                end
+                if chatBox ~= nil and BlzFrameSetSize ~= nil and BlzFrameSetPoint ~= nil then
+                    BlzFrameClearAllPoints(chatBox)
+                    BlzFrameSetSize(chatBox, 0.185, 0.135)
+                    BlzFrameSetPoint(chatBox, FRAMEPOINT_BOTTOMLEFT, base, FRAMEPOINT_TOPLEFT, 0.0, 0.006)
+                end
+            else
+                BlzFrameClearAllPoints(base)
+                BlzFrameSetAbsPoint(base, FRAMEPOINT_TOP, 0.500, 0.475)
+                if bg ~= nil and BlzFrameSetAllPoints ~= nil then
+                    BlzFrameClearAllPoints(bg)
+                    BlzFrameSetAllPoints(bg, base)
+                end
+                if chatBox ~= nil and BlzFrameSetSize ~= nil and BlzFrameSetPoint ~= nil then
+                    BlzFrameClearAllPoints(chatBox)
+                    BlzFrameSetSize(chatBox, 0.19, 0.22)
+                    BlzFrameSetPoint(chatBox, FRAMEPOINT_TOPRIGHT, base, FRAMEPOINT_TOPLEFT, -0.008, 0.0)
+                end
+            end
+        end
+        return r
+    end
+end
+if type(NewPerks_BanHudCreate) == "function" and not __CF131_BANHUD_HOOKED then
+    __CF131_BANHUD_HOOKED = true
+    local __cf131_origBanHudCreate = NewPerks_BanHudCreate
+    function NewPerks_BanHudCreate()
+        local ok = __cf131_origBanHudCreate()
+        if ok and type(NewPerks_BanHud) == "table" and BlzFrameClearAllPoints ~= nil and BlzFrameSetAbsPoint ~= nil then
+            local hud = NewPerks_BanHud
+            if hud.label ~= nil then
+                BlzFrameClearAllPoints(hud.label)
+                BlzFrameSetAbsPoint(hud.label, FRAMEPOINT_RIGHT, 0.281, 0.548)
+            end
+            if type(hud.slots) == "table" then
+                local startX = 0.286
+                for i = 1, 6 do
+                    local slot = hud.slots[i]
+                    if slot ~= nil and slot.border ~= nil then
+                        local x = startX + (i - 1) * 0.028
+                        BlzFrameClearAllPoints(slot.border)
+                        BlzFrameSetAbsPoint(slot.border, FRAMEPOINT_TOPLEFT, x, 0.558)
+                    end
+                end
+            end
+        end
+        return ok
+    end
+end
+-- END WC3 1.31.1 UI LAYOUT 4:3 CLAMP HOOK
+"""
+
+
+def _move_ability_preload_to_main(body: str) -> str:
+    marker = (
+        "            local dummy = CreateUnit(\n"
+        "                Player(PLAYER_NEUTRAL_PASSIVE),\n"
+        "                FourCC('hpea'), -12000.0, -12000.0, 0.0)"
+    )
+    if marker not in body:
+        return body
+    timer = (
+        "    if CreateUnit ~= nil and Player ~= nil then\n"
+        "        TimerStart(CreateTimer(), 0.0, false, function()\n"
+        "            local et = GetExpiredTimer(); if et ~= nil then pcall(DestroyTimer, et) end\n"
+    )
+    cleanup = "            pcall(RemoveUnit, dummy)\n"
+    before, opening, rest = body.partition(timer + marker)
+    loop, closing, after = rest.partition(cleanup + "        end)\n    end\n")
+    if not opening or not closing or "TimerStart(" in loop or "pcall(UnitRemoveAbility, dummy," not in loop:
+        raise ValueError("Could not isolate the neutral ability preload timer")
+    preload = marker + loop + cleanup
+    return before + after + f"""
+do
+    local init = main
+    function main()
+        init()
+        if CreateUnit ~= nil and Player ~= nil then
+{preload}        end
+    end
+end
 """
 
 
@@ -709,6 +1262,30 @@ def patch_war3map_lua(
 
     shim = render_compat_shim(unit_costs, unit_meta=unit_meta)
     body = re.sub(r"(?i)\.dds(?=['\"])", ".blp", normalized[anchor_idx:])
+    body = _move_ability_preload_to_main(body)
+    if "function NewPerks_BanGridShowPlayer(pid)" in body:
+        # On 1.31.1 the draft frame sits above the vote and ban buttons.
+        local_draft = "if screen.ECc ~= nil and (screen.DCc == nil or GetLocalPlayer() == screen.DCc) then"
+        show_draft = "    " + local_draft + "\n        BlzFrameSetVisible(screen.ECc, true)\n    end"
+        restore_screen = (
+            "        local screen = NewPerks_BanGetScreen(NewPerks_BanActivePids[i])\n"
+            "        if screen ~= nil then\n"
+            "            if resetWindow ~= nil then"
+        )
+        if body.count(show_draft) != 1 or body.count(restore_screen) != 1:
+            raise ValueError("Could not identify the draft frame visibility during perk bans")
+        body = body.replace(show_draft, show_draft.replace(", true)", ", false)"), 1)
+        body = body.replace(
+            restore_screen,
+            restore_screen.replace(
+                "            if resetWindow",
+                "            " + local_draft + "\n"
+                "                BlzFrameSetVisible(screen.ECc, true)\n"
+                "            end\n"
+                "            if resetWindow",
+            ),
+            1,
+        )
     patched = normalized[:anchor_idx] + shim + body
     # WC3 1.31.1 loads Blizzard.j after top-level war3map.lua runs, so _g[...]
     # must fall back to _G dynamically once Blizzard.j globals are populated.
@@ -719,4 +1296,5 @@ def patch_war3map_lua(
     if unit_meta:
         patched = patched.rstrip("\n") + "\n" + CFSETUP_TAIL_HOOK.lstrip("\n")
     patched = patched.rstrip("\n") + "\n" + WARMUP_SOLO_TAIL_HOOK.lstrip("\n")
+    patched = patched.rstrip("\n") + "\n" + UI_LAYOUT_TAIL_HOOK.lstrip("\n")
     return patched

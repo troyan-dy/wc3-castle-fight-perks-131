@@ -1,23 +1,48 @@
 # Castle Fight Perks Edition for Warcraft III 1.31.1
 
-Automated Python build, verification, and release pipeline that adapts `Castle_Fight_Perks_Edition_v10.23.w3x` (Reforged 2.0.4.23556) to run natively on Warcraft III 1.31.1.
+[![Release](https://img.shields.io/github/v/release/troyan-dy/wc3-castle-fight-perks-131?style=flat-square)](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/latest)
+[![Tests](https://github.com/troyan-dy/wc3-castle-fight-perks-131/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/troyan-dy/wc3-castle-fight-perks-131/actions/workflows/test.yml)
 
-The pipeline preserves the original legal notice in `war3map.lua` lines 1 through 76, makes zero gameplay or cheat modifications, and keeps original map archives and extracted third-party assets out of Git.
+Unofficial Warcraft III 1.31.1 port of Castle Fight: Perks Edition v10.23. The Python tools build the map from the original Reforged archive, verify it, and package a versioned release.
+
+The pipeline preserves the original legal notice at the top of `war3map.lua` and keeps original map archives and extracted third-party assets out of Git.
+
+## Download and play
+
+1. Download the `.w3x` file from the [latest release](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/latest).
+2. Copy it to `Documents\Warcraft III\Maps\Download\`.
+3. Open Warcraft III 1.31.1 and select **Castle Fight: Perks 1.31**. For solo play, enter `-fill1` during warmup to add a bot.
+
+Each release includes `SHA256SUMS.txt` and `release-manifest.json`. Use `Get-FileHash` in PowerShell to check the downloaded map against the published SHA-256.
 
 ## Compatibility transformations
 
-- **Hash-preserving MPQ rebuild.** `tools/mpq_archive.py` retains all valid unencrypted unknown files at their original hash slots, replaces removed decoy slots with `HASH_DELETED`, deduplicates payloads, and repacks sectors at `65536` bytes.
+- **MPQ rebuild.** `tools/mpq_archive.py` compacts fully occupied tables with unambiguous file mappings. Unused slots stay traversable so files without known names remain accessible. The verifier compares each distinct hash, locale, platform, and payload with the source after format conversion.
 - **Map header and terrain downgrade.** `tools/downgrade_formats.py` converts `war3map.w3i` from v31 to v28 (`script_language = 1` Lua, stripping Reforged flags above bit 15), `war3map.w3e` from v12 to v11, and `war3map.doo` from 54-byte skinned records to 50-byte 1.31.1 records.
 - **Object data sanitization.** Converts `war3map.w3u`, `.w3t`, `.w3b`, `.w3d`, `.w3a`, and `.w3h` from v3 to v2, maps Reforged-only `w3a` bases (`AIss` to `AIsr`, `Aosp` and `AIme` to zero-evasion `ACev`), strips Reforged-only fields, and rewrites `.dds` paths to `.blp`.
 - **Model and texture conversion.** Downgrades non-v800 `MDLX` models (`Storm.mdx` v1100 and `CC_CrystalFreeze.mdx` v1800) to v800, rewrites `.dds` texture references inside `TEXS` chunks to `.blp`, and encodes recovered `.dds` textures into `BLP1`.
-- **Lua 1.31.1 shim.** `tools/lua_compat.py` injects a compatibility block before `--W3P` and `_g` capture, binds `_g` with `{__index = _G}` so `Blizzard.j` globals resolve after load, supplies `UnitAlive`, unit cost and build-time tables merged from `data/base_unit_costs_131.json` and `war3map.w3u`, guards `BlzGetUnitWeapon*Field` and `BlzSetUnitWeapon*Field` against units without attacks, stubs `BlzFrameSetLevel` to avoid a 1.31.1 crash, normalizes `.dds` in `BlzFrameSetTexture`, and provides `BoxedTextBackgroundTemplate` via `data/cfperks_compat.toc` and `data/cfperks_compat.fdf`.
+- **Lua 1.31.1 shim.** `tools/lua_compat.py` resolves Blizzard globals after load, supplies missing unit cost and build-time queries, guards weapon-field calls on units without attacks, and emulates frame stacking and queued orders. The zero-sized console frame anchors custom menus while leaving battlefield clicks available. The draft panel stays hidden until voting and perk bans finish.
+
+Warcraft III 1.31.1 lacks `BlzStartUnitAbilityCooldown`. Effects that start, extend or carry over cooldowns through that native can behave differently, including Sworn Marks, Snowveil Fountains, Echo Blink and Siren’s ability swap.
 
 ## Prerequisites
 
-- Python 3.12 with `Pillow`
-- `wc3mcp` cached under `%LOCALAPPDATA%\uv\cache\archive-v0`
+- Python 3.13
 - Unmodified `Castle_Fight_Perks_Edition_v10.23.w3x` matching SHA-256 `3b4b3bc23c42d037cb1a922826316b41babab0b28e004998b42c23f15008e92f`
 - Warcraft III 1.31.1 (`Warcraft III.exe`) for live runtime testing via `tools/live_test_131.py`
+
+## Build from source
+
+Place the original map in the Warcraft III download directory or set `CFPERKS_BASE_MAP` to its full path. From the repository root, run the following in PowerShell.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --no-deps -r requirements.txt
+python tools/release.py package
+```
+
+The requirements pin [wc3mcp](https://github.com/BenqsXd/wc3-mcp) and the libraries used by its portable modules. Use `--no-deps` to omit the Windows editor and MCP server dependencies. GitHub Actions runs tests on Windows and Ubuntu. Two integration tests require the local base map and skip when it is absent.
 
 ## Common commands
 
@@ -27,7 +52,7 @@ Check version, git state, build status, and deploy target.
 python tools/release.py status
 ```
 
-Build and verify `build/CastleFight_Perks_131_v1.0.0.w3x`.
+Build and verify the map for the version in `VERSION`.
 
 ```powershell
 python tools/release.py build
@@ -46,6 +71,8 @@ Run live runtime verification inside Warcraft III 1.31.1.
 python tools/live_test_131.py
 ```
 
+Use `--map <path>` to verify a particular build. The probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
+
 Deploy the verified map to `Documents\Warcraft III\Maps\Download` and archive older builds created by this pipeline.
 
 ```powershell
@@ -53,11 +80,22 @@ python tools/release.py deploy --prune-old --dry-run
 python tools/release.py deploy --prune-old
 ```
 
-Create a versioned release bundle in `dist/vX.Y.Z/`.
+## Publish a release
+
+Install GitHub CLI and sign in with `gh auth login`. Add release notes under `## [Unreleased]` in `CHANGELOG.md`. Run `python tools/release.py bump patch` and commit the version, notes, and source changes. Start with a clean checkout of that commit.
 
 ```powershell
+python -m unittest discover -s tests -v
 python tools/release.py package
+python tools/live_test_131.py
+python tools/release.py tag
+python tools/release.py publish-github
+$tag = "v" + (Get-Content VERSION -Raw).Trim()
+git push origin main "refs/tags/$tag"
+python tools/release.py publish-github --execute
 ```
+
+The preview validates the package in `dist/vX.Y.Z/`. Publication checks that the package, local tag, and pushed tag refer to the current commit. Add `--draft` to create a draft release.
 
 ## Configuration overrides
 

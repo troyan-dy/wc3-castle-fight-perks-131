@@ -340,6 +340,7 @@ def package_release(
         manifest = {
             "version": str(ver),
             "tag": ver.tag,
+            "built_and_verified": not (skip_build or skip_verify or allow_unverified_base),
             "packaged_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "git": git_info(p.root),
             "base_map": {
@@ -407,6 +408,58 @@ def create_git_tag(version: SemVer | str | None = None, *, paths: ProjectPaths |
     return "tagged"
 
 
+def publish_github(
+    version: str | None = None, *, draft: bool = False, execute: bool = False,
+    paths: ProjectPaths | None = None,
+) -> list[str]:
+    p = paths or load_paths()
+    ver = _resolve_version(version, p)
+    folder = p.dist_dir / ver.tag
+    archive = folder / VARIANTS["main"].filename(ver)
+    sums = folder / "SHA256SUMS.txt"
+    notes = folder / "RELEASE_NOTES.md"
+    manifest_path = folder / "release-manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    artifact = manifest["artifacts"]["main"]
+    if (manifest["version"] != str(ver) or manifest["tag"] != ver.tag
+            or manifest["base_map"]["sha256"] != BASE_MAP_SHA256
+            or manifest.get("built_and_verified") is not True):
+        raise ValueError(f"Run package for {ver.tag} with the original base map and verification enabled")
+    if (artifact["filename"] != archive.name or artifact["size"] != archive.stat().st_size
+            or verify_checksums_file(sums) != [(archive.name, artifact["sha256"])]):
+        raise ValueError("Release files do not match the manifest")
+    expected_notes = extract_changelog_section(p.changelog_file.read_text(encoding="utf-8"), ver)
+    if notes.read_text(encoding="utf-8") != expected_notes:
+        raise ValueError("Release notes do not match CHANGELOG.md")
+
+    origin = _run_git(["remote", "get-url", "origin"], p.root).stdout.strip()
+    match = re.fullmatch(r"(?:https://github\.com/|git@github\.com:)([\w.-]+/[\w.-]+)", origin)
+    if not match:
+        raise RuntimeError("Configure origin with a GitHub HTTPS or SSH URL")
+    cmd = [
+        "gh", "release", "create", ver.tag, str(archive), str(manifest_path), str(sums),
+        "--repo", match[1].removesuffix(".git"), "--verify-tag",
+        "--title", VARIANTS["main"].title(ver), "--notes-file", str(notes),
+    ]
+    if draft:
+        cmd.append("--draft")
+    if ver.prerelease:
+        cmd.append("--prerelease")
+    if execute:
+        head = git_info(p.root)
+        if not head["commit"] or head["dirty"] is not False or manifest["git"] != head:
+            raise RuntimeError("Package from a clean checkout of the release commit before publishing")
+        ref = f"refs/tags/{ver.tag}"
+        local = _run_git(["rev-list", "-n", "1", ref], p.root)
+        remote = _run_git(["ls-remote", "--tags", "origin", ref, ref + "^{}"], p.root)
+        refs = {name: sha for sha, name in (line.split() for line in remote.stdout.splitlines())}
+        if (local.returncode or remote.returncode or local.stdout.strip() != head["commit"]
+                or refs.get(ref + "^{}", refs.get(ref)) != head["commit"]):
+            raise RuntimeError(f"Local and pushed tag {ver.tag} must both point at HEAD")
+        subprocess.run(cmd, cwd=p.root, check=True)
+    return cmd
+
+
 def print_status(paths: ProjectPaths | None = None) -> None:
     p = paths or load_paths()
     ver = read_version(p.version_file)
@@ -465,6 +518,11 @@ def main(argv: list[str] | None = None) -> int:
     p_tag = sub.add_parser("tag", help="Create annotated git tag vX.Y.Z")
     p_tag.add_argument("--version", default=None)
     p_tag.add_argument("--dry-run", action="store_true")
+
+    p_publish = sub.add_parser("publish-github", help="Check the package and preview a GitHub release")
+    p_publish.add_argument("--version")
+    p_publish.add_argument("--draft", action="store_true")
+    p_publish.add_argument("--execute", action="store_true", help="Publish after checking the pushed tag")
 
     args = ap.parse_args(argv)
     p = load_paths()
@@ -535,6 +593,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "tag":
         status = create_git_tag(version=args.version, paths=p, dry_run=args.dry_run)
         print(f"[TAG] {status}")
+        return 0
+    if args.cmd == "publish-github":
+        cmd = publish_github(args.version, draft=args.draft, execute=args.execute, paths=p)
+        if not args.execute:
+            print("[PREVIEW]", subprocess.list2cmdline(cmd))
         return 0
     return 1
 

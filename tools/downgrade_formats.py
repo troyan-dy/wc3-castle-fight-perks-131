@@ -506,6 +506,7 @@ REFORGED_W3A_BASE_MAP: dict[bytes, bytes] = {
 }
 
 _DDS_EXT_RE = re.compile(r"\.dds\b", re.IGNORECASE)
+_CMDBTN_TGA_RE = re.compile(r"(CommandButtons[^\"']*?)\.tga\b", re.IGNORECASE)
 
 
 def sanitize_objmods_for_131(v2_data: bytes, ext: str) -> bytes:
@@ -527,8 +528,11 @@ def sanitize_objmods_for_131(v2_data: bytes, ext: str) -> bytes:
                 continue
             if ext == "w3u" and m.id == b"udty" and isinstance(m.value, str) and m.value.lower() == "light":
                 m.value = "small"
-            if m.var_type == objmods.STRING and isinstance(m.value, str) and ".dds" in m.value.lower():
-                m.value = _DDS_EXT_RE.sub(".blp", m.value)
+            if m.var_type == objmods.STRING and isinstance(m.value, str):
+                if ".dds" in m.value.lower():
+                    m.value = _DDS_EXT_RE.sub(".blp", m.value)
+                if ".tga" in m.value.lower() and "commandbuttons" in m.value.lower():
+                    m.value = _CMDBTN_TGA_RE.sub(r"\1.blp", m.value)
             kept_mods.append(m)
         entry.mods = kept_mods
         if ext == "w3a" and entry.base_id == b"ACev" and orig_base in (b"Aosp", b"AIme"):
@@ -561,10 +565,100 @@ def convert_dds_to_blp1(dds_bytes: bytes, *, resize: tuple[int, int] | None = No
     return blp_mod.encode(img)
 
 
+def synthesize_disbtn_blp1(blp_bytes: bytes) -> bytes:
+    """Create a darkened WC3 1.31.1 DISBTN BLP1 icon from a custom BTN BLP1 icon."""
+    blp_mod, _ = import_wc3mcp_modules()
+    img = blp_mod.decode(blp_bytes).convert("RGBA")
+    r, g, b, a = img.split()
+    darken = lambda c: int(c * 0.38)
+    dark = Image.merge("RGBA", (r.point(darken), g.point(darken), b.point(darken), a))
+    return blp_mod.encode(dark)
+
+
 _ASSET_SCAN_RE = re.compile(
     rb"[A-Za-z0-9_.\-/\\: ()\[\]'\+]+\.(?:mdx|mdl|blp|dds|tga)",
     re.IGNORECASE,
 )
+
+_QUOTED_STEM_RE = re.compile(rb"['\"]([A-Za-z0-9_.\-/\\]{2,140})['\"]")
+_PLAIN_STEM_RE = re.compile(rb"^[A-Za-z0-9_.\-/\\]{2,140}$")
+_WURST_C_STR_RE = re.compile(rb'_c\((\d+),"([0-9a-fA-F]+)"\)')
+
+
+def _add_extensionless_dds_candidates(raw_stem: str, cands: set[str]) -> None:
+    stem = raw_stem.strip().replace("/", "\\").replace("\\\\", "\\")
+    if not stem or len(stem) > 140:
+        return
+    leaf = stem.rsplit("\\", 1)[-1]
+    if "." in leaf:
+        return
+    probes = [
+        stem,
+        "war3mapImported\\" + stem,
+        leaf,
+        "war3mapImported\\" + leaf,
+        "Textures\\" + leaf,
+    ]
+    if leaf.lower().startswith("btn"):
+        probes.append("ReplaceableTextures\\CommandButtons\\" + leaf)
+        probes.append("ReplaceableTextures\\CommandButtonsDisabled\\DIS" + leaf)
+    for base in probes:
+        cands.add(base + ".dds")
+
+
+def _iter_decoded_wurst_strings(data: bytes):
+    """Yield decoded Wurst `_c(k, hex)` string literals from raw bytes."""
+    for m in _WURST_C_STR_RE.finditer(data):
+        s = m.group(2)
+        if len(s) & 1:
+            continue
+        k = int(m.group(1))
+        yield bytes(
+            int(s[i : i + 2], 16) ^ ((k + j * 131) & 0xFF)
+            for j, i in enumerate(range(0, len(s), 2), 1)
+        )
+
+
+def _add_asset_candidates(chunk: bytes, cands: set[str], *, allow_extensionless: bool = False) -> None:
+    for m in _ASSET_SCAN_RE.finditer(chunk):
+        raw = (
+            m.group()
+            .decode("utf-8", "ignore")
+            .strip()
+            .replace("/", "\\")
+            .lstrip(" :\"'(,")
+            .replace("\\\\", "\\")
+        )
+        if not raw or len(raw) > 200:
+            continue
+        leaf = raw.rsplit("\\", 1)[-1]
+        for base in (
+            raw,
+            "war3mapImported\\" + raw,
+            leaf,
+            "war3mapImported\\" + leaf,
+            "Textures\\" + leaf,
+        ):
+            cands.add(base)
+            low = base.lower()
+            if low.endswith((".blp", ".tga")):
+                cands.add(base[:-4] + ".dds")
+            for marker, prefix in (
+                ("commandbuttons\\btn", "CommandButtonsDisabled\\DISBTN"),
+                ("passivebuttons\\pasbtn", "CommandButtonsDisabled\\DISPASBTN"),
+                ("commandbuttons\\pasbtn", "CommandButtonsDisabled\\DISPASBTN"),
+                ("commandbuttons\\atc", "CommandButtonsDisabled\\DISATC"),
+            ):
+                if marker in low:
+                    idx = low.index(marker)
+                    dis = base[:idx] + prefix + base[idx + len(marker) :]
+                    cands.add(dis)
+                    if dis.lower().endswith((".blp", ".tga")):
+                        cands.add(dis[:-4] + ".dds")
+    if allow_extensionless and _PLAIN_STEM_RE.match(chunk):
+        _add_extensionless_dds_candidates(chunk.decode("utf-8", "ignore"), cands)
+    for m in _QUOTED_STEM_RE.finditer(chunk):
+        _add_extensionless_dds_candidates(m.group(1).decode("utf-8", "ignore"), cands)
 
 
 def recover_dds_paths(
@@ -586,41 +680,10 @@ def recover_dds_paths(
     for sk, data in spans.items():
         if data[:4] in (b"BLP1", b"DDS "):
             continue
-        for m in _ASSET_SCAN_RE.finditer(data):
-            raw = (
-                m.group()
-                .decode("utf-8", "ignore")
-                .strip()
-                .replace("/", "\\")
-                .lstrip(" :\"'(,")
-                .replace("\\\\", "\\")
-            )
-            if not raw or len(raw) > 200:
-                continue
-            leaf = raw.rsplit("\\", 1)[-1]
-            for base in (
-                raw,
-                "war3mapImported\\" + raw,
-                leaf,
-                "war3mapImported\\" + leaf,
-                "Textures\\" + leaf,
-            ):
-                cands.add(base)
-                low = base.lower()
-                if low.endswith((".blp", ".tga")):
-                    cands.add(base[:-4] + ".dds")
-                for marker, prefix in (
-                    ("commandbuttons\\btn", "CommandButtonsDisabled\\DISBTN"),
-                    ("passivebuttons\\pasbtn", "CommandButtonsDisabled\\DISPASBTN"),
-                    ("commandbuttons\\pasbtn", "CommandButtonsDisabled\\DISPASBTN"),
-                    ("commandbuttons\\atc", "CommandButtonsDisabled\\DISATC"),
-                ):
-                    if marker in low:
-                        idx = low.index(marker)
-                        dis = base[:idx] + prefix + base[idx + len(marker) :]
-                        cands.add(dis)
-                        if dis.lower().endswith((".blp", ".tga")):
-                            cands.add(dis[:-4] + ".dds")
+        _add_asset_candidates(data, cands)
+        if b"_c(" in data:
+            for decoded in _iter_decoded_wurst_strings(data):
+                _add_asset_candidates(decoded, cands, allow_extensionless=True)
 
     matched: dict[ma.SpanKey, list[str]] = {}
     seen_lower: dict[ma.SpanKey, set[str]] = {}

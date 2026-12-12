@@ -24,6 +24,24 @@ from project_config import (
 )
 
 
+def _unnamed_entries(
+    archive: ma.MPQArchive,
+    spans: dict[ma.SpanKey, bytes],
+    known: set[tuple[int, int]],
+) -> dict[tuple[int, int, int, int], bytes]:
+    entries = {}
+    for ha, hb, locale, platform, bi in archive.hashes:
+        if bi >= len(archive.blocks) or (ha, hb) in known:
+            continue
+        block = archive.blocks[bi]
+        payload = spans.get((block.pos, block.csize, block.fsize, block.flags))
+        if payload is not None:
+            key = ha, hb, locale, platform
+            if entries.setdefault(key, payload) != payload:
+                raise ValueError(f"Ambiguous MPQ entry {key}")
+    return entries
+
+
 def verify_map(
     map_path: Path,
     variant: MapVariant,
@@ -75,28 +93,23 @@ def verify_map(
     assert not mdx_non800, f"Found non-800 MDLX spans in built archive: {mdx_non800}"
     assert not mdx_dds, f"Found .dds texture paths inside MDLX spans: {mdx_dds}"
 
-    # Verify untouched preserved unknown spans match source MPQ if source map is present
     preserved_checked = 0
     if src_map.is_file():
         orig = ma.MPQArchive.open(src_map)
-        assert len(built.hashes) == len(orig.hashes), "Hash table size changed"
+        if len(built.hashes) != len(orig.hashes):
+            assert all(row[4] != ma.HASH_EMPTY for row in built.hashes), "Broken compact MPQ probe chain"
         orig_spans = ma.extract_valid_unencrypted_spans(orig)
         known_hashes = {
             (ma.hash_string(n, ma.HASH_A), ma.hash_string(n, ma.HASH_B))
             for n in built.listfile() + ["(listfile)", "(attributes)"]
         }
-        for h_idx, (ha, hb, _, _, b_bi) in enumerate(built.hashes):
-            if b_bi in (ma.HASH_EMPTY, ma.HASH_DELETED) or (ha, hb) in known_hashes:
-                continue
-            o_bi = orig.hashes[h_idx][4]
-            assert o_bi < len(orig.blocks), f"Orphan slot {h_idx}"
-            ob = orig.blocks[o_bi]
-            bb = built.blocks[b_bi]
-            o_data = orig_spans[(ob.pos, ob.csize, ob.fsize, ob.flags)]
-            b_data = built_spans[(bb.pos, bb.csize, bb.fsize, bb.flags)]
-            if dfmt.get_mdx_version(o_data) is None:
-                assert ma.sha256(b_data) == ma.sha256(o_data), f"Preserved unknown slot {h_idx} mutated"
-            preserved_checked += 1
+        transform, _ = dfmt.make_unknown_span_transformer()
+        expected = _unnamed_entries(orig, {k: transform(v) for k, v in orig_spans.items()}, known_hashes)
+        actual = _unnamed_entries(built, built_spans, known_hashes)
+        assert actual.keys() == expected.keys(), f"MPQ entry mismatch: {actual.keys() ^ expected.keys()}"
+        for key, payload in expected.items():
+            assert actual[key] == payload, f"Preserved MPQ data changed for {key}"
+        preserved_checked = len(actual)
 
     # Binary downgrades check
     from wc3mcp.formats import objmods, w3e as w3e_mod
@@ -134,13 +147,37 @@ def verify_map(
             for mod in entry.mods:
                 assert mod.id not in drop_fields, f"Reforged mod {mod.id!r} leaked into {ext}"
                 if mod.var_type == objmods.STRING and isinstance(mod.value, str):
-                    assert ".dds" not in mod.value.lower(), f".dds string leaked in {ext}: {mod.value!r}"
+                    low_val = mod.value.lower()
+                    assert ".dds" not in low_val, f".dds string leaked in {ext}: {mod.value!r}"
+                    assert not (low_val.endswith(".tga") and "commandbuttons" in low_val), (
+                        f"CommandButtons .tga leaked in {ext}: {mod.value!r}"
+                    )
 
     # Loading screen BLP1 + converted DDS->BLP1 + Compat FDF/TOC check
     fs_blp = built.read("FullScreen.blp")
     assert fs_blp is not None and fs_blp[:4] == b"BLP1", "Missing/invalid FullScreen.blp"
     sample_blp = built.read(r"war3mapImported\BTNCrumblingThrones.blp")
     assert sample_blp is not None and sample_blp[:4] == b"BLP1", "Missing converted BTNCrumblingThrones.blp"
+    for ui_blp in (
+        "originalMinimap.blp",
+        "bar-bg.blp",
+        "bar-active.blp",
+        "bar-low.blp",
+        "bar-mid.blp",
+        "blu-bar.blp",
+        "btn-afk-check.blp",
+        "BTNpick-later.blp",
+        "first-border.blp",
+        "grid-on.blp",
+        "grid-off.blp",
+        "grid.blp",
+        "icon-info.blp",
+        "income-bg.blp",
+        r"ReplaceableTextures\CommandButtonsDisabled\DISBTNGlassCannon.blp",
+        r"ReplaceableTextures\CommandButtonsDisabled\DISBTNCrumblingThrones.blp",
+    ):
+        ui_data = built.read(ui_blp)
+        assert ui_data is not None and ui_data[:4] == b"BLP1", f"Missing/invalid recovered UI BLP1: {ui_blp}"
     converted_blps = [nm for nm in built.listfile() if nm.lower().endswith(".blp")]
     assert len(converted_blps) >= 90, f"Expected >=90 converted .blp entries, got {len(converted_blps)}"
     for nm in converted_blps:
@@ -180,10 +217,60 @@ def verify_map(
         "function BlzFrameGetChildrenCount",
         "function BlzFrameGetChild",
         "__CF131_UMETA",
+        "__cf131_getConsoleBackdrop",
+        "__cf131_orderQueues",
+        "__cf131_orderReentry",
+        "__cf131_zSorts",
+        "__cf131_level",
+        "BlzFrameSetEnable(box, false)",
+        "HumanBoardBackdrop",
+        "__CF131_FILL_HOOKED",
+        "__CF131_REFLOW_HOOKED",
+        "__CF131_BANHUD_HOOKED",
         "SUBANIM_TYPE_ALTERNATE_EX",
         "BoxedTextBackgroundTemplate",
     ):
         assert required_fn in lua_txt, f"Missing {required_fn!r} in war3map.lua shim"
+
+    # Assert HumanBoardBackdrop returns nil instead of instantiating EscMenuControlBackdropTemplate
+    hb_m = re.search(r'elseif\s+name\s*==\s*"HumanBoardBackdrop"\s+then\s+([^\n]+)', lua_txt)
+    assert hb_m is not None and hb_m.group(1).strip() == "return nil", (
+        f"Expected HumanBoardBackdrop to return nil, got: {hb_m.group(0) if hb_m else None!r}"
+    )
+
+    # Verify decoded literal texture paths passed to texture natives resolve in built MPQ
+    built_lower = {nm.lower() for nm in built.listfile()}
+
+    def _decode_c(m: re.Match[str]) -> str:
+        s = m.group(2)
+        if len(s) & 1:
+            return m.group(0)
+        k = int(m.group(1))
+        val = bytes(
+            int(s[i : i + 2], 16) ^ ((k + j * 131) & 0xFF)
+            for j, i in enumerate(range(0, len(s), 2), 1)
+        ).decode("utf-8", "replace")
+        return repr(val)
+
+    decoded_body = re.sub(r'_c\((\d+),"([0-9a-fA-F]+)"\)', _decode_c, lua_txt[lua_txt.index(lc.W3P_ANCHOR) :])
+    tex_call_re = re.compile(
+        r"(?:BlzFrameSetTexture|BlzChangeMinimapTerrainTex|CreateImage)(?:'\])?\(\s*(?:[^,)]+,\s*)?['\"]([^'\"]+)['\"]"
+    )
+    missing_tex = []
+    for m in tex_call_re.finditer(decoded_body):
+        raw_path = m.group(1).replace("\\\\", "\\").replace("/", "\\")
+        if not raw_path:
+            continue
+        norm = raw_path[:-4] + ".blp" if raw_path.lower().endswith(".dds") else raw_path
+        leaf = norm.rsplit("\\", 1)[-1]
+        if "." not in leaf:
+            norm += ".blp"
+        low = norm.lower()
+        if low.startswith(("ui\\", "replaceabletextures\\", "textures\\")):
+            continue
+        if low not in built_lower and ("war3mapimported\\" + low) not in built_lower:
+            missing_tex.append(raw_path)
+    assert not missing_tex, f"Unresolved custom texture literals in war3map.lua: {sorted(set(missing_tex))}"
 
     for toc_name in ("TableLayout.toc", "campaign.toc", "chat.toc"):
         toc_data = built.read(toc_name)
@@ -197,7 +284,10 @@ def verify_map(
         assert lua_txt.replace("\r\n", "\n").startswith(orig_notice), "Legal notice header altered"
 
     from wc3mcp.script import luacheck
-    if hasattr(luacheck, "check_lua"):
+    if hasattr(luacheck, "check"):
+        errs = luacheck.check(lua_txt)
+        assert errs == [], f"Lua syntax check failed: {errs}"
+    elif hasattr(luacheck, "check_lua"):
         errs = luacheck.check_lua(lua_txt)
         assert errs == [], f"Lua syntax check failed: {errs}"
 

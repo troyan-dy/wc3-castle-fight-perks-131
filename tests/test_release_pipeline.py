@@ -6,12 +6,14 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from project_config import (  # noqa: E402
     BASE_MAP_FILENAME,
+    file_sha256,
     VARIANTS,
     SemVer,
     is_prunable_map_name,
@@ -23,6 +25,7 @@ from release import (  # noqa: E402
     deploy_maps,
     extract_changelog_section,
     package_release,
+    publish_github,
     verify_checksums_file,
 )
 
@@ -129,6 +132,40 @@ class TestDeployAndPackage(unittest.TestCase):
             self.assertEqual(len(verified), 1)
             manifest = json.loads((rdir / "release-manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["version"], "1.0.0")
+            with self.assertRaisesRegex(ValueError, "verification enabled"):
+                publish_github(paths=p)
+
+    def test_publish_checks_artifacts_and_pushed_tag_before_upload(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._make_fake_repo(Path(tmp))
+            sha = "a" * 40
+            git = {"branch": "main", "commit": sha, "dirty": False}
+            target = VARIANTS["main"].filename("1.0.0")
+            with (patch("release.git_info", return_value=git),
+                  patch("release.build_map", return_value=(p.build_dir / target, {})),
+                  patch("release.verify_all"),
+                  patch("release.BASE_MAP_SHA256", file_sha256(p.base_map)),
+                  patch("release._run_git") as run_git,
+                  patch("release.subprocess.run") as upload):
+                folder = package_release(paths=p)
+                origin = Mock(stdout="git@github.com:example/maps.git\n")
+                tag = Mock(returncode=0, stdout=sha + "\n")
+                remote = Mock(returncode=0, stdout=f"{sha}\trefs/tags/v1.0.0^{{}}\n")
+                run_git.side_effect = [origin, origin, tag, Mock(stdout="", returncode=0), origin, tag, remote]
+                cmd = publish_github(paths=p)
+                self.assertEqual(cmd[:4], ["gh", "release", "create", "v1.0.0"])
+                self.assertIn("example/maps", cmd)
+                self.assertIn("--verify-tag", cmd)
+                self.assertEqual([Path(arg).name for arg in cmd[4:7]], [target, "release-manifest.json", "SHA256SUMS.txt"])
+                with self.assertRaisesRegex(RuntimeError, "pushed tag"):
+                    publish_github(paths=p, execute=True)
+                upload.assert_not_called()
+                publish_github(paths=p, execute=True)
+                upload.assert_called_once_with(cmd, cwd=p.root, check=True)
+                (folder / target).write_bytes(b"tampered")
+                with self.assertRaises(ValueError):
+                    publish_github(paths=p, execute=True)
+                upload.assert_called_once()
 
 
 if __name__ == "__main__":

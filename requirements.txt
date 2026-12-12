@@ -1,0 +1,5 @@
+# Install with --no-deps. Only the portable wc3mcp formats, MPQ and Lua modules are used.
+wc3mcp @ https://github.com/BenqsXd/wc3-mcp/archive/cbccff54c5a027346913027ca9f9a4485a425665.zip
+numpy==2.5.4
+Pillow==13.0.0
+lupa==2.8

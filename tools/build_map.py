@@ -115,6 +115,24 @@ def build_map(
                 additions[blp_name] = blp_data
                 dds_converted += 1
 
+    # Synthesize darkened DISBTN*.blp counterparts for custom CommandButton / imported BTN icons
+    # that lack a disabled icon in the source archive.
+    existing_lower = {k.lower() for k in additions}
+    for name, blp_data in list(additions.items()):
+        low = name.lower()
+        if not low.endswith(".blp"):
+            continue
+        if not (
+            low.startswith("replaceabletextures\\commandbuttons\\btn")
+            or low.startswith("war3mapimported\\btn")
+        ):
+            continue
+        leaf = name.rsplit("\\", 1)[-1]
+        dis_name = f"ReplaceableTextures\\CommandButtonsDisabled\\DIS{leaf}"
+        if arch.find_block_index(dis_name) is None and dis_name.lower() not in existing_lower:
+            additions[dis_name] = dfmt.synthesize_disbtn_blp1(blp_data)
+            existing_lower.add(dis_name.lower())
+
     span_transform, span_stats = dfmt.make_unknown_span_transformer()
     new_prefix = ma.update_hm3w_title(arch.prefix, title)
     rebuilt_bytes = ma.rebuild_w3x_preserving_unknowns(

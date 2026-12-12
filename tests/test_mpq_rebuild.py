@@ -105,6 +105,47 @@ def _find_colliding_pair(hash_size: int = 64) -> tuple[str, str]:
 
 
 class MpqRebuildTests(unittest.TestCase):
+    def test_dense_duplicates_shrink_without_breaking_wrapped_lookups(self) -> None:
+        unknown = r"war3mapImported\Probe_26.mdx"
+        src = ma.MPQArchive(_build_synthetic_protected_mpq(
+            {"war3map.w3i": b"info", "war3map.lua": b"old"}, "decoy", unknown, b"model"
+        ))
+        duplicate = next(row for row in src.hashes if row[4] == src.find_block_index(unknown))
+        deleted = (ma.M32, ma.M32, 0xFFFF, 0xFFFF, ma.HASH_DELETED)
+        for i, row in enumerate(src.hashes):
+            if row[4] == ma.HASH_EMPTY:
+                src.hashes[i] = duplicate if i % 2 else deleted
+
+        _, Wc3Reader = import_wc3mcp_modules()
+        for script in (b"new", b"probe"):
+            raw = ma.rebuild_w3x_preserving_unknowns(
+                src, {"war3map.lua": script, "war3map.w3i": b"info"}, prefix=src.prefix
+            )
+            src = ma.MPQArchive(raw)
+            src._hash_lookup.clear()
+            self.assertEqual(len(src.hashes), 8)
+            self.assertNotIn(ma.HASH_EMPTY, [row[4] for row in src.hashes])
+            self.assertEqual(ma.hash_string(unknown, ma.HASH_OFFSET) % 8, 7)
+            self.assertNotEqual(src.hashes[7][4], src.find_block_index(unknown))
+            for reader in (src, Wc3Reader(raw)):
+                self.assertEqual(reader.read(unknown), b"model")
+                self.assertEqual(reader.read("war3map.lua"), script)
+                self.assertEqual(reader.read("war3map.w3i"), b"info")
+                self.assertIsNotNone(reader.read("(attributes)"))
+                self.assertIsNotNone(reader.read("(listfile)"))
+                self.assertIsNone(reader.read("missing.blp"))
+
+    def test_dense_localized_variants_keep_their_slots(self) -> None:
+        src = ma.MPQArchive(_build_synthetic_protected_mpq({}, "decoy", "text", b"hello"))
+        row = next(slot for slot in src.hashes if slot[4] == src.find_block_index("text"))
+        src.hashes = [row] * 60 + [(row[0], row[1], 1033, 0, row[4])] + [
+            (ma.M32, ma.M32, 0xFFFF, 0xFFFF, ma.HASH_DELETED)
+        ] * 3
+        out = ma.MPQArchive(ma.rebuild_w3x_preserving_unknowns(src, {}, prefix=src.prefix))
+        self.assertEqual(len(out.hashes), len(src.hashes))
+        self.assertEqual(out.hashes[60][:4], src.hashes[60][:4])
+        self.assertEqual(out.read("text"), b"hello")
+
     def test_probe_chain_survives_deleted_decoy_and_sector_change(self) -> None:
         decoy_name, unknown_name = _find_colliding_pair(64)
         unknown_payload = b"MDLX" + b"\x01\x02\x03\x04" * 20000
