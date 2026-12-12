@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 344" width="1280" height="344" role="img" aria-labelledby="name">
+  <title id="name">Castle Fight · Perks Edition · Warcraft III 1.31.1</title>
+  <defs>
+    <linearGradient id="sky">
+      <stop stop-color="#691e31"/><stop offset=".31" stop-color="#231c34"/>
+      <stop offset=".52" stop-color="#101829"/><stop offset=".76" stop-color="#122846"/><stop offset="1" stop-color="#115379"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/><stop offset=".52" stop-color="#ffe4a0"/><stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#030517" stop-opacity=".55"/><stop offset=".48" stop-color="#0a1121" stop-opacity="0"/>
+      <stop offset="1" stop-color="#070d1d" stop-opacity=".8"/>
+    </linearGradient>
+    <radialGradient id="west">
+      <stop stop-color="#ffd17c"/><stop offset=".35" stop-color="#fa743c" stop-opacity=".8"/><stop offset="1" stop-color="#d12741" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="east">
+      <stop stop-color="#d0ffff"/><stop offset=".35" stop-color="#42c7f5" stop-opacity=".8"/><stop offset="1" stop-color="#1260ba" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="stars" width="275" height="162" patternUnits="userSpaceOnUse" fill="#ffffec">
+      <circle cx="26" cy="139" r=".7"/><circle cx="70" cy="34" r=".8"/><circle cx="113" cy="70" r="1.1"/>
+      <circle cx="32" cy="94" r="1"/><circle cx="173" cy="120" r=".7"/><circle cx="257" cy="53" r="1"/>
+      <circle cx="212" cy="12" r="1.2"/><circle cx="178" cy="42" r=".5"/><circle cx="96" cy="113" r=".8"/>
+    </pattern>
+    <path id="fir" d="M0 0l-7 19 4-2-9 16 6-2-10 18 12-4v9h8v-9l12 4-10-18 6 2-9-16 4 2z"/>
+    <g id="spire">
+      <path d="M0 6V-30" stroke="#f8d491" stroke-width="2"/>
+      <path d="M-1-26C-23-32-37-15-62-23l15 10-13 12C-38 3-23-13-1-8Z" fill="currentColor"/>
+      <path d="M-1-26C-23-32-37-15-62-23" stroke="#ffe3ad" fill="none"/>
+      <circle cy="-30" r="2.8" fill="#fff1cd"/>
+      <path d="M-21 75h42l4 132h-50Z" fill="#101426"/>
+      <path d="M0 68l21 6 4 133H0Z" fill="currentColor" opacity=".22"/>
+      <path d="M-30 70L-16 54 0 0l16 54 14 16Z" fill="#0c1022"/>
+      <path d="M0 0l16 54 14 16L7 65Z" fill="currentColor" opacity=".64"/>
+      <path d="M-30 69l30-6 30 6v13l-30 5-30-5Z" fill="#191f31"/>
+      <path d="M-30 69l30-6 30 6M-29 82l29 5 29-5" fill="none" stroke="#eec48b" stroke-width="1.4"/>
+      <path d="M-15 111V97l3-4 3 4v14zm24 0V97l3-4 3 4v14zm0 38v-14l3-4 3 4v14z" fill="#ffe59e"/>
+    </g>
+    <g id="side">
+      <circle cx="202" cy="166" r="64" fill="#fff6d6" opacity=".78"/>
+      <path d="M0 145l65-40 57 62 25-8 43 50 34-17 63 26 26-10 73 43 46-17 112 57H0Z" fill="#151d33" opacity=".42"/>
+      <path d="M0 178l33-6 94 18 57 46 64-35 22 17 20-5 75 54 42-9 58 22 122 39H0Z" fill="#11172b" opacity=".68"/>
+      <use xlink:href="#spire" transform="translate(46 116) scale(.8)"/>
+      <use xlink:href="#spire" transform="translate(118 64) scale(1.05)"/>
+      <use xlink:href="#spire" transform="translate(177 128) scale(.64)"/>
+      <path d="M0 173h12v10h11v-10h12v10h11v-10h12v10h10v-47h11v10h10v-10h10v10h9v-10h11v58h21v-11h12v11h10v-11h12v11h22v-11h12v11h11v-11h12v86H0Z" fill="#111427"/>
+      <path d="M69 154h49v102H69Z" fill="#222236"/>
+      <path d="M75 160h38v39l-19 18-19-18z" fill="currentColor"/>
+      <path d="M79 160v37l15 14 15-14v-37M70 154h48" stroke="#f8d58d" fill="none"/>
+      <path d="M94 167l4 13 8 4-8 4-4 14-4-14-8-4 8-4Z" fill="#ffe3a2"/>
+      <path d="M15 197v12m12-12v12m115 0v12m13-12v12m42-12v12m13-12v12" stroke="#ffc275" stroke-width="4"/>
+      <path d="M0 226l56-3 72 9 44-5 58 7 28 17 30 4 56 34 44-3 57 21 135 37H0Z" fill="#0c1121"/>
+      <g fill="#0a1020">
+        <use xlink:href="#fir" transform="translate(255 203)"/><use xlink:href="#fir" transform="translate(286 219) scale(.8)"/>
+        <use xlink:href="#fir" transform="translate(311 247) scale(.62)"/><use xlink:href="#fir" transform="translate(378 264) scale(.56)"/>
+        <use xlink:href="#fir" transform="translate(402 258) scale(.8)"/><use xlink:href="#fir" transform="translate(438 280) scale(.6)"/>
+      </g>
+      <path d="M0 255l51 16 19-4 63 28 23-5 98 18 26-6 84 19 106-2 105 25H0Z" fill="#070d19"/>
+      <path d="M285 91q10-2 14 5 5-9 15-11-8 5-14 16ZM323 67q7 0 10 5 4-7 12-8-6 4-11 12Z" fill="#100f20"/>
+    </g>
+    <g id="corner" fill="none" stroke="#deb26c">
+      <path d="M14 64V14h52M22 51V22h29M14 40l26-26"/>
+      <path d="M9 34l5-5 5 5-5 5ZM29 14l5-5 5 5-5 5Z" fill="#deb26c"/>
+    </g>
+    <g id="title" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="94" letter-spacing="3">
+      <text x="640" y="185" text-anchor="middle" textLength="732" lengthAdjust="spacingAndGlyphs">CASTLE FIGHT</text>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1280v344H0z"/>
+  <path fill="url(#night)" d="M0 0h1280v344H0z"/>
+  <ellipse cx="152" cy="208" rx="329" ry="212" fill="url(#west)"/>
+  <ellipse cx="1128" cy="208" rx="329" ry="212" fill="url(#east)"/>
+  <path fill="url(#stars)" opacity=".6" d="M0 0h1280v344H0z"/>
+  <use xlink:href="#side" color="#ef5334"/>
+  <use xlink:href="#side" transform="translate(1280 0) scale(-1 1)" color="#28b7ee"/>
+  <g fill="none" stroke="#e2bb74">
+    <path d="M456 73h144m80 0h144M387 222h60m386 0h60M550 277h74m32 0h74"/>
+    <path d="M611 73l29-17 29 17-29 17zM621 73l19-25 19 25-19 25z"/>
+    <path d="M630 73l10-17 10 17-10 17zM634 277l6-6 6 6-6 6z" fill="url(#gold)"/>
+  </g>
+  <use xlink:href="#title" transform="translate(0 5)" fill="#080b17" stroke="#080b17" stroke-width="4"/>
+  <use xlink:href="#title" fill="url(#gold)" stroke="#ffdfa1" stroke-width=".8"/>
+  <text x="645" y="232" fill="#f3d9a8" font-family="Georgia, serif" font-size="30" text-anchor="middle" letter-spacing="10">PERKS EDITION</text>
+  <rect x="14" y="14" width="1252" height="316" stroke="#d7a663" opacity=".56" fill="none"/>
+  <use xlink:href="#corner"/><use xlink:href="#corner" transform="translate(1280 0) scale(-1 1)"/>
+  <use xlink:href="#corner" transform="translate(0 344) scale(1 -1)"/><use xlink:href="#corner" transform="translate(1280 344) scale(-1 -1)"/>
+</svg>

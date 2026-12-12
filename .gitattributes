@@ -11,6 +11,8 @@ VERSION text=auto eol=lf
 *.w3x binary
 *.w3m binary
 *.png binary
+*.webp binary
+*.svg text eol=lf
 *.blp binary
 *.tga binary
 *.dds binary
