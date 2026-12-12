@@ -91,18 +91,23 @@ _ATK_TYPE_MAP: dict[str, int] = {
 }
 
 
-_UnitMeta = tuple[str, str, str, int, str, str, str]
+_UnitMeta = tuple[str, str, str, int, str, str, str, int, int]
 
 
 def _pack_unit_meta(raw: _UnitMeta) -> int:
-    def_s, atk_s, weap_tp, uaen, movetp, utyp, atk2_s = raw
+    def_s, atk_s, weap_tp, uaen, movetp, utyp, atk2_s, range1, range2 = raw
     def_v = _DEF_TYPE_MAP.get(def_s.strip().lower(), 7) & 0x7
     atk_v = (_ATK_TYPE_MAP.get(atk_s.strip().lower(), 0) if (uaen & 1) else 0) & 0x7
     atk2_v = (_ATK_TYPE_MAP.get(atk2_s.strip().lower(), 0) if (uaen & 2) else 0) & 0x7
     fly = 1 if movetp.strip().lower() == "fly" else 0
     melee = 2 if ((uaen & 1) and weap_tp.strip().lower() == "normal") else 0
     mech = 4 if "mechanical" in [p.strip().lower() for p in utyp.split(",")] else 0
-    return def_v | (atk_v << 3) | ((fly | melee | mech) << 6) | (atk2_v << 9)
+    if not uaen:
+        range1 = range2 = 0
+    if not (0 <= range1 < 2**17 and 0 <= range2 < 2**17):
+        raise ValueError(f"Attack range outside 17-bit field: {range1}, {range2}")
+    flags = def_v | (atk_v << 3) | ((fly | melee | mech) << 6) | (atk2_v << 9)
+    return flags | (range1 << 12) | (range2 << 29)
 
 
 def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, int]:
@@ -120,13 +125,15 @@ def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, i
             str(vals[4]),
             str(vals[5]),
             str(vals[6]) if len(vals) > 6 else "",
+            int(vals[7]) if len(vals) > 7 else 0,
+            int(vals[8]) if len(vals) > 8 else 0,
         )
         for uid, vals in raw_base.items()
     }
-    default_row: _UnitMeta = ("none", "", "", 0, "", "", "")
+    default_row: _UnitMeta = ("none", "", "", 0, "", "", "", 0, 0)
 
     def apply_mods(cur: _UnitMeta, mods: list) -> _UnitMeta:
-        d, a, wt, ua, mv, tp, a2 = cur
+        d, a, wt, ua, mv, tp, a2, r1, r2 = cur
         for mod in mods:
             if mod.id == b"udty":
                 d = str(mod.value)
@@ -134,6 +141,10 @@ def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, i
                 a = str(mod.value)
             elif mod.id == b"ua2t":
                 a2 = str(mod.value)
+            elif mod.id == b"ua1r":
+                r1 = int(mod.value)
+            elif mod.id == b"ua2r":
+                r2 = int(mod.value)
             elif mod.id == b"ua1w":
                 wt = str(mod.value)
             elif mod.id == b"uaen":
@@ -142,7 +153,7 @@ def build_unit_meta_table(base_meta_json: Path, w3u_bytes: bytes) -> dict[int, i
                 mv = str(mod.value)
             elif mod.id == b"utyp":
                 tp = str(mod.value)
-        return d, a, wt, ua, mv, tp, a2
+        return d, a, wt, ua, mv, tp, a2, r1, r2
 
     om = objmods.parse(w3u_bytes, levels=False)
     for entry in om.original:
@@ -174,7 +185,10 @@ def render_compat_shim(
     wood_items = [(k, v[1]) for k, v in sorted(unit_costs.items()) if v[1] != 0]
     bldt_items = [(k, v[2]) for k, v in sorted(unit_costs.items()) if v[2] != 0]
     uaen_items = [(k, v[3]) for k, v in sorted(unit_costs.items()) if len(v) > 3 and v[3] != 0]
-    umeta_items = sorted(unit_meta.items()) if unit_meta else []
+    # The 32-bit client cannot shift a Lua number outside the signed integer range.
+    metadata = sorted((unit_meta or {}).items())
+    umeta_items = [(uid, value & ((1 << 29) - 1)) for uid, value in metadata]
+    secondary_ranges = [(uid, value >> 29) for uid, value in metadata if value >> 29]
 
     parts = [
         SHIM_BEGIN,
@@ -183,6 +197,7 @@ def render_compat_shim(
         _format_lua_int_map("__CF131_BLDT", bldt_items),
         _format_lua_int_map("__CF131_UAEN", uaen_items),
         _format_lua_int_map("__CF131_UMETA", umeta_items),
+        _format_lua_int_map("__CF131_RANGE2", secondary_ranges),
         """__CF131_IN_CFSETUP = 0
 -- WC3 1.31.1 FourCC returns 2 values on the Lua stack; truncate to 1 so table constructors {..., FourCC(...)} do not expand an extra bogus element.
 if FourCC ~= nil and not __CF131_FOURCC_HOOKED then
@@ -244,7 +259,55 @@ if MathRound == nil then
     end
 end
 if BlzStartUnitAbilityCooldown == nil then
-    function BlzStartUnitAbilityCooldown() end
+    local getRemaining = BlzGetUnitAbilityCooldownRemaining
+    local endCooldown = BlzEndUnitAbilityCooldown
+    local resetUnit = UnitResetCooldown
+    local locks = {}
+    local function release(lock)
+        if locks[lock.ability] ~= lock then return end
+        locks[lock.ability] = nil
+        DestroyTimer(lock.timer)
+        if GetUnitTypeId(lock.unit) ~= 0 and BlzGetUnitAbility(lock.unit, lock.id) == lock.ability then
+            BlzUnitDisableAbility(lock.unit, lock.id, false, false)
+        end
+    end
+    function BlzStartUnitAbilityCooldown(u, id, seconds)
+        if not u or GetUnitTypeId(u) == 0 then return end
+        local ability = BlzGetUnitAbility(u, id)
+        if not ability then return end
+        if seconds <= 0 then return BlzEndUnitAbilityCooldown(u, id) end
+        local lock = locks[ability]
+        if not lock then
+            if getRemaining(u, id) >= seconds then return end
+            lock = {unit = u, id = id, ability = ability, timer = CreateTimer()}
+            locks[ability] = lock
+            BlzUnitDisableAbility(u, id, true, false)
+        end
+        TimerStart(lock.timer, seconds, false, function() release(lock) end)
+    end
+    function BlzGetUnitAbilityCooldownRemaining(u, id)
+        local remaining = getRemaining(u, id)
+        local lock = locks[BlzGetUnitAbility(u, id)]
+        if lock then return math.max(remaining, TimerGetRemaining(lock.timer)) end
+        return remaining
+    end
+    function BlzEndUnitAbilityCooldown(u, id)
+        local lock = locks[BlzGetUnitAbility(u, id)]
+        if lock then release(lock) end
+        endCooldown(u, id)
+    end
+    function __cf131_resetCooldowns(u)
+        local pending = {}
+        for _, lock in pairs(locks) do
+            if not u or lock.unit == u then pending[#pending + 1] = lock end
+        end
+        table.sort(pending, function(a, b) return GetHandleId(a.timer) < GetHandleId(b.timer) end)
+        for _, lock in ipairs(pending) do release(lock) end
+    end
+    function UnitResetCooldown(u)
+        __cf131_resetCooldowns(u)
+        resetUnit(u)
+    end
 end
 -- WC3 1.31.1 crashes with ACCESS_VIOLATION in BlzFrameSetLevel on dynamically created frames.
 -- Overridden with a safe Z-order manager inside __CF131_FRAME_HOOKED below.
@@ -429,6 +492,24 @@ if BlzGetEventIsAttack == nil then
 end
 if not __CF131_WEAPON_HOOKED then
     __CF131_WEAPON_HOOKED = true
+    local getInt, setInt, pointValue = BlzGetUnitIntegerField, BlzSetUnitIntegerField, GetUnitPointValue
+    local points = setmetatable({}, {__mode = "k"})
+    function GetUnitPointValue(u)
+        return points[u] or pointValue(u)
+    end
+    function BlzGetUnitIntegerField(u, field)
+        if field == UNIT_IF_ATTACKS_ENABLED then return __CF131_UAEN[GetUnitTypeId(u)] or 0 end
+        if field == UNIT_IF_POINT_VALUE then return GetUnitPointValue(u) end
+        return getInt(u, field)
+    end
+    function BlzSetUnitIntegerField(u, field, value)
+        if field == UNIT_IF_POINT_VALUE then
+            if u == nil or GetUnitTypeId(u) == 0 then return false end
+            points[u] = value
+            return true
+        end
+        return setInt(u, field, value)
+    end
     local function __cf131_hasWeapon(u, index)
         if u == nil or type(index) ~= "number" or index < 0 or index > 1 then
             return false
@@ -442,6 +523,18 @@ if not __CF131_WEAPON_HOOKED then
         if orig == nil then return nil end
         return function(u, field, index)
             if not __cf131_hasWeapon(u, index) then return fallback end
+            if field == UNIT_WEAPON_BF_ATTACKS_ENABLED then return true end
+            if field == UNIT_WEAPON_IF_ATTACK_DAMAGE_NUMBER_OF_DICE then return BlzGetUnitDiceNumber(u, index) end
+            if field == UNIT_WEAPON_IF_ATTACK_DAMAGE_SIDES_PER_DIE then return BlzGetUnitDiceSides(u, index) end
+            if field == UNIT_WEAPON_RF_ATTACK_BASE_COOLDOWN then return BlzGetUnitAttackCooldown(u, index) end
+            if field == UNIT_WEAPON_IF_ATTACK_ATTACK_TYPE or field == UNIT_WEAPON_RF_ATTACK_RANGE then
+                local meta = __CF131_UMETA[GetUnitTypeId(u)]
+                if meta then
+                    if field == UNIT_WEAPON_IF_ATTACK_ATTACK_TYPE then return (meta >> (3 + 6 * index)) & 7 end
+                    if index == 1 then return __CF131_RANGE2[GetUnitTypeId(u)] or 0 end
+                    return meta >> 12
+                end
+            end
             return orig(u, field, index)
         end
     end
@@ -449,6 +542,14 @@ if not __CF131_WEAPON_HOOKED then
         if orig == nil then return nil end
         return function(u, field, index, value)
             if not __cf131_hasWeapon(u, index) then return false end
+            if field == UNIT_WEAPON_IF_ATTACK_DAMAGE_NUMBER_OF_DICE then
+                BlzSetUnitDiceNumber(u, value, index)
+                return BlzGetUnitDiceNumber(u, index) == value
+            end
+            if field == UNIT_WEAPON_IF_ATTACK_DAMAGE_SIDES_PER_DIE then
+                BlzSetUnitDiceSides(u, value, index)
+                return BlzGetUnitDiceSides(u, index) == value
+            end
             return orig(u, field, index, value)
         end
     end
@@ -1251,6 +1352,13 @@ end
 """
 
 
+def _use_wellspring_spell_costs(body: str) -> str:
+    discount = "    if GetUnitAbilityLevel(u,NewPerks_RC.A7ME)>0 then cost=math.ceil(cost*.85) end\n"
+    if body.count(discount) != 2:
+        raise ValueError("Expected both Wellspring Keeper mana checks")
+    return body.replace(discount, "")
+
+
 def _add_match_settings(body: str) -> str:
     # 1.31 drops click callbacks registered inside beginWarmup. Defer until it returns.
     hooks = {
@@ -1291,25 +1399,10 @@ def patch_war3map_lua(
     shim = render_compat_shim(unit_costs, unit_meta=unit_meta)
     body = re.sub(r"(?i)\.dds(?=['\"])", ".blp", normalized[anchor_idx:])
     body = _move_ability_preload_to_main(body)
-    if unit_meta and "function NewPerks_BreachingWeapon(u)" in body:
-        check = (
-            "BlzGetUnitWeaponBooleanField(u,UNIT_WEAPON_BF_ATTACKS_ENABLED,weapon)\n"
-            "            and BlzGetUnitWeaponIntegerField(u,UNIT_WEAPON_IF_ATTACK_ATTACK_TYPE,weapon)==3"
-        )
-        for name in ("NewPerks_BreachingWeapon", "NewPerks_BreachingUpdate"):
-            start = body.index(f"function {name}(")
-            end = body.index("\nend", start)
-            block = body[start:end]
-            if block.count(check) != 1:
-                raise ValueError(f"Could not identify the siege attack check in {name}")
-            body = body[:start] + block.replace(check, "__cf131_isSiegeAttack(u,weapon)") + body[end:]
-        shim += """
-local function __cf131_isSiegeAttack(u, weapon)
-    local meta = __CF131_UMETA[GetUnitTypeId(u)] or 0
-    local shift = weapon == 0 and 3 or 9
-    return ((meta >> shift) & 7) == 3
-end
-"""
+    reset = "    NewPerks_RoundResetId = roundId\n"
+    body = body.replace(reset, reset + "    if __cf131_resetCooldowns then __cf131_resetCooldowns() end\n", 1)
+    if "function NewPerks_WellReady(rec)" in body:
+        body = _use_wellspring_spell_costs(body)
     if "function NewPerks_RoundLimitBeginWarmupWrapper(...)" in body:
         body = _add_match_settings(body)
     if "function NewPerks_BanGridShowPlayer(pid)" in body:
