@@ -87,9 +87,17 @@ python tools/release.py deploy --prune-old --dry-run
 python tools/release.py deploy --prune-old
 ```
 
-## Publish a release
+## Automatic builds and releases
 
-Install GitHub CLI and sign in with `gh auth login`. Add release notes under `## [Unreleased]` in `CHANGELOG.md`. Run `python tools/release.py bump patch` and commit the version, notes, and source changes. Start with a clean checkout of that commit.
+Every push to `main` runs the Windows and Ubuntu tests. The map job then downloads the original archive from the **unpublished** `ci-base-v10.23` GitHub release draft, checks its SHA-256, reruns the tests with the original map and packages the verified build. Keep that draft private. Only the files in `dist/v*/` go into the Actions artifact.
+
+With the same `VERSION`, download the build from the [workflow run](https://github.com/troyan-dy/wc3-castle-fight-perks-131/actions/workflows/test.yml). To publish, add notes under `## [Unreleased]` in `CHANGELOG.md`, run `python tools/release.py bump patch` and commit the version, notes and updated download links together. An increase in `VERSION` on `main` creates the annotated tag and publishes the map, manifest and checksums. A manual workflow run only builds the map.
+
+If publication fails, inspect the failed step and any unfinished release draft before rerunning the original push workflow. The job refuses to move an existing tag or overwrite published files.
+
+## Manual release recovery
+
+Install GitHub CLI and sign in with `gh auth login`. Start with a clean checkout of the version commit already on `main`. Confirm that the automatic run has stopped and the release is missing.
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -98,7 +106,7 @@ python tools/live_test_131.py
 python tools/release.py tag
 python tools/release.py publish-github
 $tag = "v" + (Get-Content VERSION -Raw).Trim()
-git push origin main "refs/tags/$tag"
+git push origin "refs/tags/$tag"
 python tools/release.py publish-github --execute
 ```
 

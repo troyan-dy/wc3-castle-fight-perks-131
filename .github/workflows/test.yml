@@ -28,3 +28,54 @@ jobs:
         run: python -m pip install --no-deps -r requirements.txt
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+  map:
+    needs: unit-tests
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      CFPERKS_BASE_MAP: ${{ github.workspace }}/build/ci-input/Castle_Fight_Perks_Edition_v10.23.w3x
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - name: Download the pinned build input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $draft = gh release view ci-base-v10.23 --json isDraft --jq '.isDraft'
+          if ($draft -ne 'true') { throw 'Expected an unpublished ci-base-v10.23 draft' }
+          gh release download ci-base-v10.23 --pattern (Split-Path -Leaf $env:CFPERKS_BASE_MAP) --dir build/ci-input
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -c "import sys; sys.path.insert(0, 'tools'); import project_config as p; assert p.file_sha256(p.load_paths().base_map) == p.BASE_MAP_SHA256"
+      - name: Install build dependencies
+        run: python -m pip install --no-deps -r requirements.txt
+      - name: Run tests with the original map
+        run: python -m unittest discover -s tests -v
+      - name: Build, verify and package the map
+        run: python tools/release.py package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CastleFight-Perks-131-${{ github.sha }}
+          path: dist/v*/
+          if-no-files-found: error
+      - name: Publish only on a version increase
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tools/ci_release.py $env:BEFORE
