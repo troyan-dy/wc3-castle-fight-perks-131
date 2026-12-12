@@ -217,6 +217,9 @@ def verify_map(
     assert w3i_info.description in lua_txt and expected_title in lua_txt
     for label in ("Я готов", "Выбрать", "БЕЗ БАНОВ", "Главный замок", "Спасительный удар"):
         assert label in lua_txt, f"Missing Russian label: {label}"
+    if ver >= SemVer(1, 3, 0):
+        for label in ("Условия матча", "Дефолт", "Кастом", "Кристаллы", "Доход раз в"):
+            assert label in lua_txt, f"Missing warmup setting: {label}"
     perk_names = json.loads((p.data_dir / "ru_perk_names.json").read_text("utf-8"))
     for title in perk_names.values():
         assert f'"{title}"' in lua_txt, f"Missing Russian perk: {title}"

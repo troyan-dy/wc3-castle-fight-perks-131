@@ -37,6 +37,7 @@ PHASE_MARKERS = [
 ]
 SHOT_MARKERS = [
     ("shot_warmup.txt", "cf_warmup.png"),
+    ("shot_settings.txt", "cf_settings.png"),
     ("shot_ban_vote.txt", "cf_ban_vote.png"),
     ("shot_ban_grid.txt", "cf_ban_grid.png"),
     ("shot_draft_buildings.txt", "cf_draft_buildings.png"),
@@ -432,6 +433,15 @@ do
         local __orig_TimerStart = TimerStart
         __probe.orig_TimerStart = __orig_TimerStart
         function TimerStart(whichTimer, timeout, periodic, handlerFunc)
+            if whichTimer == xcb and periodic and __probe.start_settings == nil then
+                local function resources(pid)
+                    local p = Player(pid)
+                    return string.format("%d/%d/%d", GetPlayerState(p, PLAYER_STATE_RESOURCE_GOLD),
+                        GetPlayerState(p, PLAYER_STATE_RESOURCE_LUMBER), GetPlayerState(p, PLAYER_STATE_RESOURCE_FOOD_CAP))
+                end
+                __probe.start_settings = string.format("%s,%s,%g,%d,%d,%g", resources(0), resources(6),
+                    timeout, NewPerks_BestOfN, knb, Z6)
+            end
             return __orig_TimerStart(whichTimer, timeout, periodic, __wrap_cb("Timer", handlerFunc))
         end
     end
@@ -899,6 +909,14 @@ do
                 end
                 __probe.log_evt("t3_pre", snap_forces() .. " BestOfN=" .. tostring(NewPerks_BestOfN))
                 __probe.marker("phase_send_chat.txt")
+            elseif elapsed == 4 and {{CUSTOM_SETTINGS}} then
+                BlzFrameClick(CF131_Buttons.custom)
+            elseif elapsed == 5 and {{CUSTOM_SETTINGS}} then
+                for _, key in ipairs({"gold+", "gold+", "lumber+", "crystals+", "income-", "tax-", "wins-", "minutes+"}) do
+                    BlzFrameClick(CF131_Buttons[key])
+                end
+            elseif elapsed == 6 and {{CUSTOM_SETTINGS}} and {{TAKE_SHOTS}} then
+                __probe.marker("shot_settings.txt")
             elseif elapsed == 7 then
                 if {{WARMUP_TIMEOUT_MODE}} then
                     if Mgb ~= nil then
@@ -1319,6 +1337,7 @@ do
                 Preload("f5_t05=" .. tostring(__probe.f5_t05))
                 Preload("cb_t05=" .. tostring(__probe.cb_t05))
                 Preload("warmup_ui=" .. tostring(__probe.warmup_ui))
+                Preload("start_settings=" .. tostring(__probe.start_settings))
                 Preload("ban_ui=" .. tostring(__probe.ban_ui))
                 Preload("vote_draft_panel=" .. tostring(__probe.ban_draft_panels.VOTE))
                 Preload("ban_draft_panel=" .. tostring(__probe.ban_draft_panels.BAN))
@@ -1570,7 +1589,9 @@ end
 """
 
 
-def build_probe_map(built_map: Path, *, warmup_timeout: bool = False, take_shots: bool = False) -> Path:
+def build_probe_map(
+    built_map: Path, *, warmup_timeout: bool = False, take_shots: bool = False, custom_settings: bool = False
+) -> Path:
     arch = ma.MPQArchive.open(built_map)
     lua = arch.read("war3map.lua").decode("utf-8", "replace")
     anchor = "-- END WC3 1.31.1 COMPAT SHIM"
@@ -1584,6 +1605,7 @@ def build_probe_map(built_map: Path, *, warmup_timeout: bool = False, take_shots
         probed_lua = lua[:w3p_idx] + PRE_W3P_PROBE_LUA.strip() + "\n" + lua[w3p_idx:]
     post_lua = (
         POST_PROBE_LUA.strip()
+        .replace("{{CUSTOM_SETTINGS}}", "true" if custom_settings else "false")
         .replace("{{WARMUP_TIMEOUT_MODE}}", "true" if warmup_timeout else "false")
         .replace("{{TAKE_SHOTS}}", "true" if take_shots else "false")
     )
@@ -1759,6 +1781,7 @@ def verify_lines(
     *,
     diag_only: bool = False,
     warmup_timeout: bool = False,
+    custom_settings: bool = False,
 ) -> None:
     timings = _format_timings(phase_times)
     print("=== LIVE WC3 1.31.1 TIMINGS ===")
@@ -1877,6 +1900,8 @@ def verify_lines(
         return
 
     assert kv.get("ready_clicked") == "true", "Warmup 'I'm ready' button click did not fire"
+    expected = "500/250/2,500/250/2,6,2,30,1000" if custom_settings else "250/125/1,250/125/1,7,3,29,18.75"
+    assert kv.get("start_settings") == expected, f"Unexpected round settings: {kv.get('start_settings')}"
     assert int(rstate.get("hcb", "0")) >= 1, f"Round 1 did not start: {kv.get('round_state')}"
     assert rstate.get("dcb") == "true", f"Round 1 active flag dcb != true: {kv.get('round_state')}"
     assert "alive=true" in kv.get("castle_west", ""), f"West castle missing/dead: {kv.get('castle_west')}"
@@ -2018,6 +2043,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--map", type=Path, help="Test this .w3x instead of the current build")
     ap.add_argument("--diag", action="store_true", help="Print baseline telemetry without asserting")
     ap.add_argument("--screenshots", action="store_true", help="Attempt window screenshots")
+    ap.add_argument("--custom-settings", action="store_true", help="Choose custom resources and round rules on warmup")
     ap.add_argument(
         "--warmup-timeout",
         action="store_true",
@@ -2034,6 +2060,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Do not mute War3Preferences.txt sound settings during the WC3 launch",
     )
     args = ap.parse_args(argv)
+    if args.custom_settings and (args.warmup_timeout or args.unprobed_smoke):
+        ap.error("--custom-settings requires the full round probe")
     mute_sound = not args.with_sound
     built_map = args.map.expanduser().resolve() if args.map else find_built_map("main", paths=_PATHS)
     if not built_map.is_file():
@@ -2045,7 +2073,10 @@ def main(argv: list[str] | None = None) -> int:
         run_unprobed_smoke(built_map, mute_sound=mute_sound, take_shot=args.screenshots)
         return 0
     try:
-        build_probe_map(built_map, warmup_timeout=args.warmup_timeout, take_shots=args.screenshots)
+        build_probe_map(
+            built_map, warmup_timeout=args.warmup_timeout, take_shots=args.screenshots,
+            custom_settings=args.custom_settings,
+        )
         lines, shots, new_logs, phase_times = run_live(
             take_shots=args.screenshots,
             mute_sound=mute_sound,
@@ -2056,6 +2087,7 @@ def main(argv: list[str] | None = None) -> int:
             phase_times,
             diag_only=args.diag,
             warmup_timeout=args.warmup_timeout,
+            custom_settings=args.custom_settings,
         )
         if shots:
             print("Saved screenshots:", [str(s) for s in shots])
