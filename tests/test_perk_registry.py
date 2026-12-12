@@ -9,6 +9,7 @@ from lupa.lua53 import LuaRuntime
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from downgrade_formats import WURST_C_STR_RE, decode_wurst_string
+from lua_compat import build_unit_cost_table, build_unit_meta_table, patch_war3map_lua
 from mpq_archive import MPQArchive
 from project_config import load_paths
 from ru_map import translate_lua
@@ -66,6 +67,63 @@ class PerkRegistryTests(unittest.TestCase):
             raise unittest.SkipTest("Base map not present")
         cls.source = MPQArchive.open(path).read("war3map.lua").decode("utf-8", "replace")
         cls.original = register(cls.source)
+
+    def test_breaching_doctrine_on_131(self):
+        paths = load_paths()
+        units = MPQArchive.open(paths.base_map).read("war3map.w3u")
+        costs = build_unit_cost_table(paths.unit_costs_json, units)
+        meta = build_unit_meta_table(paths.unit_meta_json, units)
+        source = self.source.replace("\r\n", "\n")
+
+        def section(start, stop):
+            i = source.index("function NewPerks_" + start + "(")
+            return source[i:source.index("function NewPerks_" + stop + "(", i)]
+
+        scenario = "--[==[\n]==]\n--W3P\n" + section("HasPermanentMarker", "ApplyStoneGlyph")
+        scenario += section("BreachingWeapon", "GlassCannonIndex")
+        lua = LuaRuntime()
+        lua.execute("""
+            function FourCC(s) return (string.unpack(">I4", s)) end
+            function GetUnitTypeId(u) return u.id end
+            function IsUnitType() return false end
+            function GetOwningPlayer() return 0 end
+            function GetPlayerId(p) return p end
+            function NewPerks_HasPerk(p, id) return id == 'perk_10' end
+            function GetUnitAbilityLevel(u, id) return u[id] or 0 end
+            function UnitAddAbility(u, id) u[id] = 1 return true end
+            function UnitMakeAbilityPermanent() end
+            function BlzUnitHideAbility() end
+            function BlzGetUnitWeaponBooleanField() return false end
+            function BlzGetUnitWeaponIntegerField() return 0 end
+            function BlzGetUnitAttackCooldown() return 1 end
+            function BlzGetUnitBaseDamage(u, w) return u[w] end
+            function BlzSetUnitBaseDamage(u, dmg, w) u[w] = dmg end
+            function BlzGetUnitDiceNumber() return 1 end
+            function BlzGetUnitDiceSides() return 19 end
+            NewPerks_RoundPhase = 'LIVE'
+            function NewPerks_RoundTimeSec() return seconds end
+        """)
+        lua.execute(patch_war3map_lua(scenario, costs, meta))
+        run = lua.eval("""
+            function(id)
+                local u = {id=FourCC(id), [0]=90, [1]=90}
+                seconds = 0
+                NewPerks_BreachingApply(u)
+                NewPerks_BreachingPulse()
+                local first, second = u[0], u[1]
+                seconds = 60
+                NewPerks_BreachingPulse()
+                return GetUnitAbilityLevel(u, FourCC('A605')), first, second, u[0], u[1]
+            end
+        """)
+        for code, expected in {
+            "n007": (1, 140, 90, 150, 90),
+            "n02M": (1, 140, 90, 150, 90),
+            "n02J": (1, 90, 140, 90, 150),
+            "hfoo": (0, 90, 90, 90, 90),
+        }.items():
+            with self.subTest(unit=code):
+                self.assertEqual(run(code), expected)
 
     def test_guide_icons_follow_the_game_perk_ids(self):
         guide = (ROOT / "docs/PERKS.md").read_text("utf-8")
