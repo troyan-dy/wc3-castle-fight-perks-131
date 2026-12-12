@@ -15,6 +15,7 @@ import downgrade_formats as dfmt
 import lua_compat as lc
 import mpq_archive as ma
 import ru_map
+from range_forms import add_range_forms
 from ru_objects import translate_skin, translate_wts
 from project_config import (
     BASE_MAP_FILENAME,
@@ -124,13 +125,15 @@ def build_map(
     unit_meta = lc.build_unit_meta_table(p.unit_meta_json, w3u_raw) if p.unit_meta_json.is_file() else None
     patched_lua = lc.patch_war3map_lua(lua_raw.decode("utf-8", "replace"), unit_costs, unit_meta=unit_meta)
     patched_lua = ru_map.translate_lua(patched_lua, title, aliases=ru_map.bot_names(w3u_raw))
-    replacements["war3map.lua"] = patched_lua.encode("utf-8")
-
     additions: dict[str, bytes] = {
         **map_art(p.data_dir),
         r"war3mapImported\cfperks_compat.toc": p.compat_toc.read_bytes(),
         r"war3mapImported\cfperks_compat.fdf": p.compat_fdf.read_bytes(),
     }
+    if unit_meta:
+        patched_lua = add_range_forms(replacements, additions, patched_lua, unit_meta)
+    replacements["war3map.lua"] = patched_lua.encode("utf-8")
+
     valid_spans = ma.extract_valid_unencrypted_spans(arch)
     dds_paths = dfmt.recover_dds_paths(arch, valid_spans)
     dds_converted = 0
