@@ -3,9 +3,9 @@ from pathlib import Path
 import re
 import sys
 import unittest
-from xml.etree import ElementTree
 
 from lupa.lua53 import LuaRuntime
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -69,12 +69,15 @@ return table.concat(chars, "|")'''
     def test_perk_guide_matches_the_cards(self):
         names = json.loads((ROOT / "data/ru_perk_names.json").read_text("utf-8"))
         guide = (ROOT / "docs/PERKS.md").read_text("utf-8")
-        rows = re.findall(r"!\[\]\((media/perks/[^)]+\.svg)\) \| \*\*(.+?)\*\*<br>([^|]+) \|", guide)
+        rows = re.findall(r"!\[\]\((media/perks/perk_\d+\.png)\) \| \*\*(.+?)\*\*<br>([^|]+) \|", guide)
+        self.assertEqual(len(rows), len(names))
         self.assertEqual({en: ru for _, ru, en in rows}, names)
-        self.assertEqual(len({path for path, _, _ in rows}), len(names))
-        for path, ru, _ in rows:
-            svg = ElementTree.parse(ROOT / "docs" / path)
-            self.assertEqual(svg.findtext("{http://www.w3.org/2000/svg}title"), ru)
+        icons = set()
+        for path, _, name in rows:
+            with self.subTest(perk=name), Image.open(ROOT / "docs" / path) as image:
+                self.assertEqual((image.format, image.size), ("PNG", (64, 64)))
+                icons.add(image.convert("RGB").tobytes())
+        self.assertEqual(len(icons), len(names))
 
     def test_messages_keep_format_arguments(self):
         messages = json.loads((ROOT / "data/ru_messages.json").read_text("utf-8"))

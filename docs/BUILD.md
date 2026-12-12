@@ -12,6 +12,8 @@ The default build creates **Castle Fight: Perks 1.31 RU**. Edit `data/ru_perk_na
 
 The client displays [loading.webp](../data/loading.webp) at 4:3 through `LoadingScreen.mdx`. The builder packs it as `FullScreen.blp` and exports the [square thumbnail](../data/preview.webp) to `war3mapPreview.tga`. The verifier checks the texture link, decodes both images, and compares the gameplay minimap with the original archive.
 
+The [perk guide](PERKS.md) uses 64×64 screenshots of the icons rendered in Warcraft III 1.31.1. Each PNG in `docs/media/perks/` uses the perk ID from the draft catalog. The registry test checks the guide against the original map.
+
 ## Compatibility transformations
 
 - **MPQ rebuild.** `tools/mpq_archive.py` compacts fully occupied tables with unambiguous file mappings. Unused slots stay traversable so files without known names remain accessible. The verifier compares each distinct hash, locale, platform, and payload with the source after format conversion.
@@ -39,7 +41,7 @@ python -m pip install --no-deps -r requirements.txt
 python tools/release.py package
 ```
 
-The requirements pin [wc3mcp](https://github.com/BenqsXd/wc3-mcp) and the libraries used by its portable modules. Use `--no-deps` to omit the Windows editor and MCP server dependencies. GitHub Actions runs tests on Windows and Ubuntu. Two integration tests require the local base map and skip when it is absent.
+The requirements pin [wc3mcp](https://github.com/BenqsXd/wc3-mcp) and the libraries used by its portable modules. Use `--no-deps` to omit the Windows editor and MCP server dependencies. GitHub Actions runs tests on Windows and Ubuntu. Tests that require the local base map skip when it is absent.
 
 ## Common commands
 

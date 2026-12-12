@@ -59,15 +59,24 @@ def register(source: str) -> list[tuple[str, str, str, int | str, str, int]]:
 
 
 class PerkRegistryTests(unittest.TestCase):
-    def test_translation_keeps_real_draft_bindings(self):
+    @classmethod
+    def setUpClass(cls):
         path = load_paths().base_map
         if not path.is_file():
-            self.skipTest("Base map not present")
-        source = MPQArchive.open(path).read("war3map.lua").decode("utf-8", "replace")
+            raise unittest.SkipTest("Base map not present")
+        cls.source = MPQArchive.open(path).read("war3map.lua").decode("utf-8", "replace")
+        cls.original = register(cls.source)
+
+    def test_guide_icons_follow_the_game_perk_ids(self):
+        guide = (ROOT / "docs/PERKS.md").read_text("utf-8")
+        rows = re.findall(r"media/perks/(perk_\d+)\.png\) \| .*?<br>([^|]+) \|", guide)
+        self.assertEqual(dict(rows), {key: name for key, name, *_ in self.original})
+
+    def test_translation_keeps_real_draft_bindings(self):
         names = json.loads((ROOT / "data/ru_perk_names.json").read_text("utf-8"))
         descriptions = json.loads((ROOT / "data/ru_perks.json").read_text("utf-8"))
-        original = register(source)
-        localized = register(translate_lua(source, "Test"))
+        original = self.original
+        localized = register(translate_lua(self.source, "Test"))
         self.assertEqual(len(original), 76)
         self.assertEqual(len({card[0] for card in original}), 76)
         self.assertEqual({card[1] for card in original}, set(names))

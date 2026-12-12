@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-12
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.2.2/CastleFight_Perks_131_v1.2.2.w3x)** · 66,9 МБ
+
+В [справочнике всех 76 перков](https://github.com/troyan-dy/wc3-castle-fight-perks-131/blob/main/docs/PERKS.md) теперь те же значки, что и в меню выбора и банов. Игровые правила и баланс остались как в v1.2.1.
+
+Скопируйте файл `.w3x` в `Документы\Warcraft III\Maps\`. Для совместной игры выберите одну и ту же версию карты. Старые карты понадобятся для просмотра повторов.
+
+### Fixed
+- The perk guide and README now show in-game icons captured in Warcraft III 1.31.1.
+
 ## [1.2.1] - 2026-12-12
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.2.1/CastleFight_Perks_131_v1.2.1.w3x)** · 66,9 МБ
