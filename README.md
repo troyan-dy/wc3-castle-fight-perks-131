@@ -4,16 +4,14 @@
 
 <p align="center">
   <a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/troyan-dy/wc3-castle-fight-perks-131?label=release&amp;color=93652d&amp;style=flat-square"></a>
-  <img alt="Warcraft III 1.31.1" src="https://img.shields.io/badge/Warcraft_III-1.31.1-266487?style=flat-square">
-  <a href="docs/PERKS.md"><img alt="76 перков" src="https://img.shields.io/badge/Perks-76-754799?style=flat-square"></a>
+  <img alt="Warcraft III 1.31.1" src="https://img.shields.io/badge/WC3-1.31.1-266487?style=flat-square">
   <a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/actions/workflows/test.yml"><img src="https://github.com/troyan-dy/wc3-castle-fight-perks-131/actions/workflows/test.yml/badge.svg?branch=main" alt="Проверки на Windows и Ubuntu"></a>
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.1.7/CastleFight_Perks_131_v1.1.7.w3x">Скачать карту v1.1.7 · 65,8 МБ</a></strong>
-  &nbsp; · &nbsp; <a href="docs/PLAY.md">Как играть</a>
-  &nbsp; · &nbsp; <a href="docs/PERKS.md">Все 76 перков</a>
-  &nbsp; · &nbsp; <a href="docs/BUILD.md">Сборка</a>
+  <br>
+  <a href="docs/PLAY.md">Как играть</a> · <a href="docs/PERKS.md">Все 76 перков</a> · <a href="docs/BUILD.md">Сборка</a>
 </p>
 
 В **Castle Fight: Perks Edition** две команды защищают свои замки на противоположных концах поля. Ты выбираешь здания, строишь базу и усиливаешь армию одним перком на раунд. Войска сами выходят из зданий и идут в бой. Чтобы выиграть раунд, разрушь вражеский замок.
@@ -36,12 +34,12 @@
 
 За один раунд можно взять один перк. Его ценность зависит от того, кого выпускают твои здания и с кем сражается армия.
 
-| Ситуация | Перк | Что он даёт |
-| --- | --- | --- |
-| Передняя линия гибнет слишком быстро | **Bulwark March** | +60% здоровья в обмен на 10% скорости движения. |
-| У врага много летающих бойцов | **Skyfire Pact** | Вооружённые наземные бойцы начинают стрелять по воздуху. С пятой минуты выстрелы рикошетят. |
-| Строишь несколько одинаковых зданий | **Speedy Greedy** | За каждую копию после первой новые бойцы получают +15% скорости атаки и +5% скорости движения. |
-| Хочешь усилить оборону и доход | **Tower Doctrine** | Первая атакующая башня даёт +7 золота за выплату, вторая ещё +6. Семь башен дают +28. |
+| Ситуация | Что взять и почему |
+| --- | --- |
+| Передняя линия быстро гибнет | **Bulwark March** даёт +60% здоровья в обмен на 10% скорости движения. |
+| У врага много летающих бойцов | **Skyfire Pact** позволяет вооружённым наземным бойцам атаковать воздух. С пятой минуты выстрелы рикошетят. |
+| Строишь одинаковые здания | **Speedy Greedy** за каждую копию после первой даёт новым бойцам +15% скорости атаки и +5% скорости движения. |
+| Нужны оборона и доход | **Tower Doctrine** даёт +7 золота за выплату за первую атакующую башню и ещё +6 за вторую. Семь башен дают +28. |
 
 **[Открыть справочник всех 76 перков](docs/PERKS.md)** · [Экономика](docs/PERKS.md#экономика) · [Магия](docs/PERKS.md#магия-и-мана) · [Легендарные бойцы](docs/PERKS.md#легендарные-бойцы-и-фракции)
 

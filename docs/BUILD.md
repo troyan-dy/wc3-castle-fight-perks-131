@@ -92,27 +92,27 @@ The preview validates the package in `dist/vX.Y.Z/`. Publication checks that the
 
 `tools/project_config.py` resolves local paths in order from explicit CLI flags, environment variables, `.cfperks.local.json`, and default Windows paths.
 
-| Setting | Environment variable | Local JSON key |
-| --- | --- | --- |
-| Base map file | `CFPERKS_BASE_MAP` | `base_map` |
-| WC3 deploy directory | `CFPERKS_WC3_MAPS_DIR` | `wc3_maps_dir` |
-| WC3 1.31.1 executable | `CFPERKS_WC3_EXE` | `wc3_exe` |
-| WC3 CustomMapData directory | `CFPERKS_WC3_CUSTOM_DATA` | `wc3_custom_data` |
+| Path | Environment variable and JSON key |
+| --- | --- |
+| Base map | `CFPERKS_BASE_MAP`<br>`base_map` |
+| Map folder | `CFPERKS_WC3_MAPS_DIR`<br>`wc3_maps_dir` |
+| Game executable | `CFPERKS_WC3_EXE`<br>`wc3_exe` |
+| Test output | `CFPERKS_WC3_CUSTOM_DATA`<br>`wc3_custom_data` |
 
 ## Directory layout
 
-| Path | Role | Tracked in Git |
-| --- | --- | --- |
-| `VERSION` | Active SemVer string | Yes |
-| `CHANGELOG.md` | Release notes source | Yes |
-| `DECISION_LOG.md` | Framing and verification trail | Yes |
-| `data/` | Base 1.31.1 unit stats JSON and compat FDF/TOC | Yes |
-| `docs/` | Player guide, perk reference, and screenshots | Yes |
-| `tools/` | MPQ repacker, downgraders, Lua shim, verifier, live test, release CLI | Yes |
-| `tests/` | Unit tests for MPQ rebuild, binary downgrades, Lua shim, and release CLI | Yes |
-| `.github/workflows/` | GitHub Actions CI test workflow | Yes |
-| `build/` | Built `.w3x` maps, patched script dump, build manifest | No |
-| `dist/` | Packaged release bundles and `SHA256SUMS.txt` | No |
+| Tracked path | Role |
+| --- | --- |
+| `VERSION` | Active SemVer string |
+| `CHANGELOG.md` | Release notes source |
+| `DECISION_LOG.md` | Verification history |
+| `data/` | Unit stats and frame definitions |
+| `docs/` | Guides and screenshots |
+| `tools/` | Build, test, and release scripts |
+| `tests/` | Automated tests |
+| `.github/workflows/` | GitHub Actions |
+
+Git ignores the generated map, script dump, and manifest in `build/`, and the release bundles in `dist/`.
 
 ## Credits and legal
 
