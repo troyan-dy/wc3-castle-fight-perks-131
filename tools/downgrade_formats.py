@@ -10,6 +10,7 @@ from typing import Callable
 from PIL import Image
 
 import mpq_archive as ma
+from ru_objects import translate_objects
 from project_config import import_wc3mcp_modules
 
 LEVEL_OBJ_EXTS = frozenset({"w3d", "w3a", "w3q"})
@@ -216,7 +217,10 @@ def parse_w3i(data: bytes) -> W3iInfo:
 
 def downgrade_w3i_v31_to_v28(data: bytes, new_title: str | None = None) -> bytes:
     """Downgrade war3map.w3i from v31 (Reforged) to v28 (WC3 1.31.1 Lua)."""
-    info = parse_w3i(data)
+    return write_w3i_v28(parse_w3i(data), new_title)
+
+
+def write_w3i_v28(info: W3iInfo, new_title: str | None = None) -> bytes:
     if info.trailing and info.trailing not in (b"\x00" * 16, b"\x00" * len(info.trailing)):
         # Allow empty upgrades/tech/random tables: 4 uint32 zero counts = 16 zero bytes
         if len(info.trailing) != 16 or info.trailing != b"\x00" * 16:
@@ -509,7 +513,7 @@ _DDS_EXT_RE = re.compile(r"\.dds\b", re.IGNORECASE)
 _CMDBTN_TGA_RE = re.compile(r"(CommandButtons[^\"']*?)\.tga\b", re.IGNORECASE)
 
 
-def sanitize_objmods_for_131(v2_data: bytes, ext: str) -> bytes:
+def sanitize_objmods_for_131(v2_data: bytes, ext: str, *, russian: bool = False) -> bytes:
     """Strip Reforged-only object fields, remap Reforged ability bases, and rewrite .dds -> .blp."""
     import_wc3mcp_modules()
     from wc3mcp.formats import objmods
@@ -543,6 +547,8 @@ def sanitize_objmods_for_131(v2_data: bytes, ext: str) -> bytes:
                         objmods.Mod(id=b"Eev1", var_type=objmods.UNREAL, value=0.0, level=lvl, pointer=1)
                     )
 
+    if russian:
+        translate_objects(om, ext)
     return objmods.serialize(om)
 
 
@@ -582,7 +588,7 @@ _ASSET_SCAN_RE = re.compile(
 
 _QUOTED_STEM_RE = re.compile(rb"['\"]([A-Za-z0-9_.\-/\\]{2,140})['\"]")
 _PLAIN_STEM_RE = re.compile(rb"^[A-Za-z0-9_.\-/\\]{2,140}$")
-_WURST_C_STR_RE = re.compile(rb'_c\((\d+),"([0-9a-fA-F]+)"\)')
+WURST_C_STR_RE = re.compile(rb'_c\((\d+),"([0-9a-fA-F]+)"\)')
 
 
 def _add_extensionless_dds_candidates(raw_stem: str, cands: set[str]) -> None:
@@ -606,17 +612,18 @@ def _add_extensionless_dds_candidates(raw_stem: str, cands: set[str]) -> None:
         cands.add(base + ".dds")
 
 
+def decode_wurst_string(match: re.Match[bytes]) -> bytes:
+    key = int(match[1])
+    return bytes(b ^ ((key + j * 131) & 0xFF) for j, b in enumerate(bytes.fromhex(match[2].decode()), 1))
+
+
 def _iter_decoded_wurst_strings(data: bytes):
     """Yield decoded Wurst `_c(k, hex)` string literals from raw bytes."""
-    for m in _WURST_C_STR_RE.finditer(data):
+    for m in WURST_C_STR_RE.finditer(data):
         s = m.group(2)
         if len(s) & 1:
             continue
-        k = int(m.group(1))
-        yield bytes(
-            int(s[i : i + 2], 16) ^ ((k + j * 131) & 0xFF)
-            for j, i in enumerate(range(0, len(s), 2), 1)
-        )
+        yield decode_wurst_string(m)
 
 
 def _add_asset_candidates(chunk: bytes, cands: set[str], *, allow_extensionless: bool = False) -> None:

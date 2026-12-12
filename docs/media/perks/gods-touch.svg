@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Длань бога</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#9e552d"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M19 48L8 32q-1-6 4-5l10 9V14q1-5 5-2l1 16V9q2-4 5 0l1 19 2-14q2-5 5-1v22l8-6q7-1 5 5L39 49v6H21Z"/>
+    <g transform="translate(2.84 10.84) scale(0.88)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+    <g transform="translate(25.64 -7.36) scale(0.73)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+    <g transform="translate(-3.32 0.68) scale(0.51)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+  </g>
+</svg>

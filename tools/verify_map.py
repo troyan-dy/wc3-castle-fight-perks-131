@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import io
+import json
 from pathlib import Path
 import re
 import sys
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import downgrade_formats as dfmt
@@ -70,7 +74,7 @@ def verify_map(
     assert expected_title.encode("utf-8") in built.prefix[:512], "HM3W prefix missing expected title"
 
     # Cross-check with wc3mcp MPQ reader
-    _, wc3_reader = import_wc3mcp_modules()
+    blp, wc3_reader = import_wc3mcp_modules()
     r2 = wc3_reader.open(map_path)
     assert not r2.problems, f"wc3mcp MPQ reader problems: {r2.problems}"
     for nm in r2.listfile_names() + ["(listfile)", "(attributes)"]:
@@ -121,6 +125,10 @@ def verify_map(
     assert w3i_info.script_language == 1, f"Expected Lua script_language=1, got {w3i_info.script_language}"
     assert w3i_info.flags == (w3i_info.flags & 0xFFFF), f"Reforged w3i flags leaked: 0x{w3i_info.flags:x}"
     assert w3i_info.name == expected_title, f"Expected title {expected_title!r}, got {w3i_info.name!r}"
+    assert "76 перков" in w3i_info.description
+    assert [force.name for force in w3i_info.forces] == ["Запад", "Восток"]
+    assert "Справка".encode() in built.read("war3mapSkin.txt")
+    assert "Главный замок".encode() in built.read("war3map.wts")
 
     w3e_bytes = built.read("war3map.w3e")
     assert w3e_bytes is not None
@@ -138,6 +146,9 @@ def verify_map(
         om = objmods.parse(raw, levels=(ext in dfmt.LEVEL_OBJ_EXTS))
         assert om.version == 2, f"Expected war3map.{ext} v2, got {om.version}"
         assert om.trailing == b"", f"Unexpected trailing bytes in war3map.{ext}"
+        if ext == "w3u":
+            names = {m.value for obj in om.original + om.custom for m in obj.mods if m.id == b"unam"}
+            assert {"Главный замок", "Строитель"} <= names, "Missing Russian unit names"
         drop_fields = dfmt.REFORGED_ONLY_MOD_FIELDS.get(ext, frozenset())
         for entry in om.original + om.custom:
             if ext == "w3a":
@@ -147,6 +158,10 @@ def verify_map(
             for mod in entry.mods:
                 assert mod.id not in drop_fields, f"Reforged mod {mod.id!r} leaked into {ext}"
                 if mod.var_type == objmods.STRING and isinstance(mod.value, str):
+                    if ext == "w3h" and mod.id in (b"ftip", b"fube"):
+                        assert "," not in mod.value, (
+                            f"WC3 1.31 truncates buff {entry.new_id!r} field {mod.id!r} at a comma"
+                        )
                     low_val = mod.value.lower()
                     assert ".dds" not in low_val, f".dds string leaked in {ext}: {mod.value!r}"
                     assert not (low_val.endswith(".tga") and "commandbuttons" in low_val), (
@@ -156,6 +171,13 @@ def verify_map(
     # Loading screen BLP1 + converted DDS->BLP1 + Compat FDF/TOC check
     fs_blp = built.read("FullScreen.blp")
     assert fs_blp is not None and fs_blp[:4] == b"BLP1", "Missing/invalid FullScreen.blp"
+    assert b"FullScreen.blp" in built.read(w3i_info.loading_screen_model)
+    assert blp.decode(fs_blp).size == (1024, 1024)
+    with Image.open(io.BytesIO(built.read("war3mapPreview.tga"))) as preview:
+        assert preview.format == "TGA" and preview.size == (256, 256)
+        preview.load()
+    if src_map.is_file():
+        assert built.read("war3mapMap.blp") == orig.read("war3mapMap.blp"), "Gameplay minimap changed"
     sample_blp = built.read(r"war3mapImported\BTNCrumblingThrones.blp")
     assert sample_blp is not None and sample_blp[:4] == b"BLP1", "Missing converted BTNCrumblingThrones.blp"
     for ui_blp in (
@@ -192,6 +214,12 @@ def verify_map(
     lua_bytes = built.read("war3map.lua")
     assert lua_bytes is not None
     lua_txt = lua_bytes.decode("utf-8", "replace")
+    assert w3i_info.description in lua_txt and expected_title in lua_txt
+    for label in ("Я готов", "Выбрать", "БЕЗ БАНОВ", "Главный замок", "Спасительный удар"):
+        assert label in lua_txt, f"Missing Russian label: {label}"
+    perk_names = json.loads((p.data_dir / "ru_perk_names.json").read_text("utf-8"))
+    for title in perk_names.values():
+        assert f'"{title}"' in lua_txt, f"Missing Russian perk: {title}"
     assert lc.SHIM_BEGIN in lua_txt and lc.SHIM_END in lua_txt
     g_decl = "local _g=setmetatable({},{__index=_G})"
     assert lua_txt.index(lc.SHIM_BEGIN) < lua_txt.index(lc.W3P_ANCHOR) < lua_txt.index(g_decl)

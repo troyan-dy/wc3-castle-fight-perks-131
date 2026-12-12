@@ -521,11 +521,11 @@ do
         local __orig_BlzFrameSetText = BlzFrameSetText
         function BlzFrameSetText(frame, text)
             local s = tostring(text or "")
-            if s == "I'm ready" and __probe.ready_btn == nil then
+            if (s == "Я готов" or s == "I'm ready") and __probe.ready_btn == nil then
                 __probe.ready_btn = frame
-            elseif s == "Custom Mode" and __probe.custom_btn == nil then
+            elseif (s == "Своя игра" or s == "Custom Mode") and __probe.custom_btn == nil then
                 __probe.custom_btn = frame
-            elseif s == "Pick" then
+            elseif s == "Выбрать" or s == "Pick" then
                 if __probe.pick_btn == nil then
                     __probe.pick_btn = frame
                 end
@@ -539,6 +539,10 @@ do
             end
             if s ~= "" and #__probe.tagged_frames < 50 then
                 if string.find(s, "Single Player", 1, true)
+                    or s == "Одиночная игра" or s == "Своя игра" or s == "Кампания"
+                    or string.find(s, "ВЫБЕРИТЕ ПЕРК", 1, true)
+                    or string.find(s, "ДРАФТ ЗДАНИЙ", 1, true)
+                    or s == "Я готов" or s == "Набор A" or s == "Выбрать" or s == "Заменить"
                     or string.find(s, "Custom Mode", 1, true)
                     or string.find(s, "Play Campaign", 1, true)
                     or string.find(s, "CHOOSE A PERK", 1, true)
@@ -1021,9 +1025,11 @@ do
                         if is_perk_round and not took_draft_perk_shot then
                             took_draft_perk_shot = true
                             __probe.marker("shot_draft_perks.txt")
+                            return
                         elseif (not is_perk_round) and not took_draft_bld_shot then
                             took_draft_bld_shot = true
                             __probe.marker("shot_draft_buildings.txt")
+                            return
                         end
                     end
                     local clicked_any = false
@@ -1637,6 +1643,8 @@ def run_live(
 ) -> tuple[list[str], list[Path], dict[str, list[str]], dict[str, float]]:
     CMD_DATA.mkdir(parents=True, exist_ok=True)
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
+    if ARTIFACT_DIR is not None:
+        ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     for fn in PHASE_MARKERS:
         (CMD_DATA / fn).unlink(missing_ok=True)
     for fn, png_name in SHOT_MARKERS:
@@ -1667,7 +1675,7 @@ def run_live(
             while time.monotonic() - t_launch < 300:
                 now = time.monotonic()
                 elapsed = now - t_launch
-                if take_shots and not took_loading and elapsed > 2.5 and _find_wc3_window(u32, proc.pid):
+                if take_shots and not took_loading and "phase_main_start.txt" in phase_times:
                     took_loading = True
                     lp = SHOT_DIR / "cf_loading.png"
                     how = capture_wc3_window(lp, proc.pid)

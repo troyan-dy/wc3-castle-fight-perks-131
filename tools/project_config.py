@@ -109,7 +109,7 @@ VARIANTS: dict[str, MapVariant] = {
     "main": MapVariant(
         key="main",
         filename_stem="CastleFight_Perks_131",
-        base_title="Castle Fight: Perks 1.31",
+        base_title="Castle Fight: Perks 1.31 RU",
         script_dump="war3map_patched.lua",
     ),
 }

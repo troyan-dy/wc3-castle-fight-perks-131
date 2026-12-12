@@ -6,6 +6,12 @@ Unofficial Warcraft III 1.31.1 port of Castle Fight: Perks Edition v10.23. The P
 
 The pipeline preserves the original legal notice at the top of `war3map.lua` and keeps original map archives and extracted third-party assets out of Git.
 
+## Russian edition
+
+The default build creates **Castle Fight: Perks 1.31 RU**. Edit `data/ru_perk_names.json` and `data/ru_perks.json` for the cards, `data/ru_perks_ui.json` for the perk menus, and `data/ru_ui.json` and `data/ru_messages.json` for compiled Wurst text and Lua messages. In `data/ru_objects.json`, each `#` takes the next number from the source tooltip. Keep the order of numbers and object references. The bot parser accepts English commands and building names such as `bandit build ballista`.
+
+The client displays [loading.webp](../data/loading.webp) at 4:3 through `LoadingScreen.mdx`. The builder packs it as `FullScreen.blp` and exports the [square thumbnail](../data/preview.webp) to `war3mapPreview.tga`. The verifier checks the texture link, decodes both images, and compares the gameplay minimap with the original archive.
+
 ## Compatibility transformations
 
 - **MPQ rebuild.** `tools/mpq_archive.py` compacts fully occupied tables with unambiguous file mappings. Unused slots stay traversable so files without known names remain accessible. The verifier compares each distinct hash, locale, platform, and payload with the source after format conversion.

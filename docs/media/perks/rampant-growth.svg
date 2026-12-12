@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Буйный рост</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#087555"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#67f3b4" stroke="#0b1124" stroke-width="1.8" d="M32 54Q31 10 54 11q2 22-18 25Q40 9 13 8q-8 18 15 24Q7 24 7 40q0 12 20 8l2 6Z"/>
+    <path fill="#009f7e" d="M31 50Q27 18 15 14L29 37 10 38l19 8Zm3-17 17-17q-15 5-17 17Z"/>
+    <g transform="translate(15.8 15.8) scale(0.85)">
+      <path fill="#fff8d6" stroke="#0b1124" stroke-width="1.8" d="M27 17h10v10h10v10H37v10H27V37H17V27h10Z"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Небесный огонь</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#ba3425"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#6283ac" stroke="#0b1124" stroke-width="1.8" d="M9 29Q3 18 15 18q5-13 18-7 12-4 17 10 8 0 5 8Z"/>
+    <path fill="#ccedff" stroke="#0b1124" stroke-width="1.8" d="M8 15l14 5-5 3 12 18-8-4-7-12-5 4Z"/>
+    <g transform="translate(64 0) scale(-1 1)">
+      <path fill="#ccedff" stroke="#0b1124" stroke-width="1.8" d="M8 15l14 5-5 3 12 18-8-4-7-12-5 4Z"/>
+    </g>
+    <g transform="translate(5.12 10.12) scale(0.84)">
+      <path fill="#f34950" stroke="#0b1124" stroke-width="1.8" d="M19 20q0 7 4 8Q31 20 28 7q14 6 14 22l6-9C67 67 0 67 19 20Z"/>
+      <path fill="url(#gold)" d="M25 35l4 5q6-7 4-15c19 36-20 33-8 10Z"/>
+      <path fill="#fff8d6" d="M30 45l3-6q7 13-3 12Z"/>
+    </g>
+  </g>
+</svg>

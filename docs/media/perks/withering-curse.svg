@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Проклятие увядания</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#652055"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#009f7e" stroke="#0b1124" stroke-width="1.8" d="M27 48q-21-9-13-25Q36 28 27 48ZM31 44q-3-23 21-24-2 23-21 24Z"/>
+    <path fill="#f34950" stroke="#0b1124" stroke-width="1.8" d="M31 31C8 15 26 4 32 14c6-10 24 1-1 17Z"/>
+    <path fill="none" stroke="#0b1124" stroke-width="7" d="M15 52l35-39"/>
+    <path fill="none" stroke="#ffcf71" stroke-width="3.3" d="M15 52l35-39"/>
+  </g>
+</svg>

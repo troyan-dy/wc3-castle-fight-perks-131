@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-12
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.2.1/CastleFight_Perks_131_v1.2.1.w3x)** · 66,9 МБ
+
+Скопируйте файл `.w3x` в `Документы\Warcraft III\Maps\`. Для совместной игры выберите одну и ту же версию карты. Сохраните старую карту для просмотра записанных на ней повторов.
+
+В русской версии переведены все 76 перков, здания, способности, меню и справка по F9. Подсказки «Великого Альянса», «Великой Орды» и других бафов теперь показывают ранг и полный список бонусов. Сами бонусы не изменились.
+
+### Fixed
+- Buff tooltips now show the full rank and all bonuses for Grand Alliance, Grand Horde and other perks. Warcraft III 1.31.1 cut the Russian text at the first comma.
+- Bots recognize the English keyword `first` in Rescue Strike queries again.
+
+## [1.2.0] - 2026-12-12
+
+### Added
+- Russian lobby, draft, perk cards, building and ability tooltips, match messages, and F9 help. Chat commands and bot search terms keep their English spelling.
+- Original loading artwork and a separate castle thumbnail for the map browser. The in-game minimap is unchanged.
+- The [perk guide](docs/PERKS.md) includes an illustration for every perk and supports lookup by Russian and English name.
+
 ## [1.1.7] - 2026-12-12
 
 Download `CastleFight_Perks_131_v1.1.7.w3x` and copy it to `Documents\Warcraft III\Maps\Download\`. This is an unofficial port for Warcraft III 1.31.1.

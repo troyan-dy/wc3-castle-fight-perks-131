@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Щит маны</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#193f8c"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="32" cy="32" r="24" fill="none" stroke="#6ee3ff" stroke-width="2"/>
+    <g transform="translate(6.4 6.4) scale(0.8)">
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M32 8Q22 15 11 15q1 32 21 41 20-9 21-41Q42 15 32 8Z"/>
+      <path fill="#7039ae" stroke="#0b1124" stroke-width="1.8" d="M32 14q-7 5-16 5 1 22 16 31 15-9 16-31-9 0-16-5Z"/>
+      <path fill="#cf93ff" d="M32 16v32q-13-8-15-28 9 0 15-4Z"/>
+    </g>
+    <g transform="translate(12.48 12.48) scale(0.61)">
+      <path fill="#6ee3ff" stroke="#0b1124" stroke-width="1.8" d="M32 12C29 24 17 29 17 39a15 15 0 0 0 30 0c0-10-10-14-15-27Z"/>
+      <path fill="#2264ac" d="M32 16c3 15 13 27-4 36a14 14 0 0 0 17-13c0-8-10-15-13-23Z"/>
+      <path fill="none" stroke="#fff8d6" stroke-width="2.7" d="M23 41q-2-4 4-10"/>
+    </g>
+  </g>
+</svg>

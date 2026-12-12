@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Сделка с ведьмой</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#592f84"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#7039ae" stroke="#0b1124" stroke-width="1.8" d="M15 38L29 11l20-4-10 11 10 19Z"/>
+    <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M17 32q13 5 29-3l1 7q-14 9-34 2Z"/>
+    <path fill="#cf93ff" stroke="#0b1124" stroke-width="1.8" d="M7 39q6-5 12-1 13 3 27-4 5-3 11 0-6 15-27 17Q9 51 7 39Z"/>
+    <g transform="translate(13.76 17.76) scale(0.57)">
+      <path fill="#67f3b4" stroke="#0b1124" stroke-width="1.8" d="M32 17l11 15-11 15-11-15Z"/>
+      <path fill="#009f7e" d="M32 19l9 13-9 13-9-13h9Z"/>
+      <path fill="#fff8d6" d="M32 19v13h-9Z"/>
+    </g>
+    <g transform="translate(-5.84 -1.84) scale(0.62)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+    <g transform="translate(36.2 4.2) scale(0.4)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+  </g>
+</svg>

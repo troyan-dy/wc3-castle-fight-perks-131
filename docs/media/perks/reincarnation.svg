@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Перерождение</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#00777c"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M10 29Q15 6 38 10l-3-5 17 9-14 11 1-8Q21 13 10 29Z"/>
+    <g transform="rotate(180 32 32)">
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M10 29Q15 6 38 10l-3-5 17 9-14 11 1-8Q21 13 10 29Z"/>
+    </g>
+    <path fill="#f34950" stroke="#0b1124" stroke-width="1.8" d="M32 44C4 27 26 18 32 26c6-8 28 1 0 18Z"/>
+    <path fill="none" stroke="#fff8d6" stroke-width="2.5" d="M25 29l2-1"/>
+  </g>
+</svg>

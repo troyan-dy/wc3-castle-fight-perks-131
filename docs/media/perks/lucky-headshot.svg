@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Меткий выстрел</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#b03146"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="29" cy="35" r="19" fill="#ae2543" stroke="#fff8d6" stroke-width="2.6"/>
+    <circle cx="29" cy="35" r="12" fill="#fff8d6" stroke="#0b1124" stroke-width="1.8"/>
+    <circle cx="29" cy="35" r="7" fill="#f34950" stroke="#0b1124" stroke-width="1.8"/>
+    <g transform="translate(7 -7) rotate(-135 32 32)">
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M32 6l8 13h-6v15l5 4v8l-7-5-7 5v-8l5-4V19h-6Z"/>
+    </g>
+    <g transform="translate(-8.16 -7.16) scale(0.63)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+  </g>
+</svg>

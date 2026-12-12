@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Бремя снайпера</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#274893"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g transform="rotate(-32 32 32)">
+      <path fill="#ccedff" stroke="#0b1124" stroke-width="1.8" d="M8 27h24v10H8Z"/>
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M20 24h20v16H20Z"/>
+      <path fill="#ccedff" stroke="#0b1124" stroke-width="1.8" d="M35 21h15v22H35Z"/>
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M45 18h10v28H45ZM8 25h5v14H8Z"/>
+      <path fill="none" stroke="#6ee3ff" stroke-width="3" d="M50 24v16"/>
+    </g>
+    <g transform="translate(18.24 -10.76) scale(0.68)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+    <path fill="none" stroke="#ffcf71" stroke-width="3" d="M35 49h17m-7-7 7 7-7 7"/>
+  </g>
+</svg>

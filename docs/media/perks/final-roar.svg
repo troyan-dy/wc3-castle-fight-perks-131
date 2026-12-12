@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Последний рёв</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#aa332a"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#f34950" stroke="#0b1124" stroke-width="1.8" d="M31 6l7 14L52 9l-5 17 11 6-13 6 7 15-15-6-6 11-6-13-16 6 7-14-10-7 13-5-7-14 16 8Z"/>
+    <g transform="translate(7.36 7.36) scale(0.77)">
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M23 51v-7l-8-5-2-11C12 7 52 7 51 28l-2 11-8 5v7Z"/>
+      <path fill="#0b1124" d="M18 28l12 4c-4 10-13 6-12-4Zm28 0-12 4c4 10 13 6 12-4Z"/>
+      <path fill="#0b1124" d="M32 37l4 6h-8Z"/>
+      <path fill="none" stroke="#0b1124" stroke-width="2" d="M29 47v5m6-5v5"/>
+    </g>
+    <g transform="translate(13.96 0.96) scale(0.47)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+  </g>
+</svg>

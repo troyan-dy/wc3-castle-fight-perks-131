@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" role="img">
+  <title>Чары для зданий</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#753aa3"/>
+      <stop offset="1" stop-color="#0b1124"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffad8"/>
+      <stop offset=".52" stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#c1813b"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="#d7a663" stroke-width="2" d="M8 1h48l7 7v48l-7 7H8l-7-7V8Z"/>
+  <path fill="none" stroke="#ffe3ad" d="M5 17V9l4-4h8m30 0h8l4 4v8m0 30v8l-4 4h-8m-30 0H9l-4-4v-8"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3.72 11.72) scale(0.79)">
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M14 12h8v7h6v-7h8v7h6v-7h8v13l-6 4 3 20 4 5H13l4-5 3-20-6-4Z"/>
+      <path fill="#9f5d33" d="M32 28h11l3 21H32Z"/>
+      <path fill="none" stroke="#0b1124" stroke-width="2" d="M19 28h26M16 49h32"/>
+      <path fill="#0b1124" d="M28 54V41q4-8 8 0v13Z"/>
+    </g>
+    <g transform="rotate(31 32 32)">
+      <path fill="url(#gold)" stroke="#0b1124" stroke-width="1.8" d="M30 7h5v44h-5Z"/>
+      <g transform="translate(8.32 -9.68) scale(0.74)">
+        <path fill="#cf93ff" stroke="#0b1124" stroke-width="1.8" d="M32 17l11 15-11 15-11-15Z"/>
+        <path fill="#7039ae" d="M32 19l9 13-9 13-9-13h9Z"/>
+        <path fill="#fff8d6" d="M32 19v13h-9Z"/>
+      </g>
+    </g>
+    <g transform="translate(-1.48 -8.48) scale(0.64)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+    <g transform="translate(14.2 -13.8) scale(0.9)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+    <g transform="translate(32 18) scale(0.5)">
+      <path fill="#fff8d6" d="M32 20l3 9 7 3-7 3-3 9-3-9-7-3 7-3Z"/>
+    </g>
+  </g>
+</svg>

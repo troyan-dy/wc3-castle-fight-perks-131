@@ -3,14 +3,19 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import io
 import json
 from pathlib import Path
 import sys
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import downgrade_formats as dfmt
 import lua_compat as lc
 import mpq_archive as ma
+import ru_map
+from ru_objects import translate_skin, translate_wts
 from project_config import (
     BASE_MAP_FILENAME,
     BASE_MAP_SHA256,
@@ -21,9 +26,23 @@ from project_config import (
     atomic_write_text,
     file_sha256,
     git_info,
+    import_wc3mcp_modules,
     load_paths,
     read_version,
 )
+
+
+def map_art(data_dir: Path) -> dict[str, bytes]:
+    blp, _ = import_wc3mcp_modules()
+    with Image.open(data_dir / "loading.webp") as source:
+        # LoadingScreen.mdx stretches the square texture onto a 4:3 canvas.
+        loading = blp.encode(source.resize((1024, 1024), Image.Resampling.LANCZOS))
+    with Image.open(data_dir / "afk.webp") as source:
+        afk = blp.encode(source)
+    preview = io.BytesIO()
+    with Image.open(data_dir / "preview.webp") as source:
+        source.convert("RGB").resize((256, 256), Image.Resampling.LANCZOS).save(preview, format="TGA")
+    return {"FullScreen.blp": loading, "war3mapPreview.tga": preview.getvalue(), "btn-afk-check.blp": afk}
 
 
 def build_map(
@@ -56,19 +75,27 @@ def build_map(
     w3e_raw = arch.read("war3map.w3e")
     doo_raw = arch.read("war3map.doo")
     w3u_raw = arch.read("war3map.w3u")
+    wts_raw = arch.read("war3map.wts")
+    skin_raw = arch.read("war3mapSkin.txt")
     lua_raw = arch.read("war3map.lua")
     for req_name, req_data in (
         ("war3map.w3i", w3i_raw),
         ("war3map.w3e", w3e_raw),
         ("war3map.doo", doo_raw),
         ("war3map.w3u", w3u_raw),
+        ("war3map.wts", wts_raw),
+        ("war3mapSkin.txt", skin_raw),
         ("war3map.lua", lua_raw),
     ):
         if req_data is None:
             raise FileNotFoundError(f"Missing {req_name} in {src_map}")
 
+    info = dfmt.parse_w3i(w3i_raw)
+    ru_map.translate_lobby(info)
     replacements: dict[str, bytes] = {
-        "war3map.w3i": dfmt.downgrade_w3i_v31_to_v28(w3i_raw, new_title=title),
+        "war3map.w3i": dfmt.write_w3i_v28(info, title),
+        "war3map.wts": translate_wts(wts_raw),
+        "war3mapSkin.txt": translate_skin(skin_raw),
         "war3map.w3e": dfmt.downgrade_w3e_v12_to_v11(w3e_raw),
         "war3map.doo": dfmt.downgrade_doo_remove_skin(doo_raw),
     }
@@ -81,7 +108,7 @@ def build_map(
                 obj_raw,
                 levels=(ext in dfmt.LEVEL_OBJ_EXTS),
             )
-            replacements[fname] = dfmt.sanitize_objmods_for_131(v2_raw, ext)
+            replacements[fname] = dfmt.sanitize_objmods_for_131(v2_raw, ext, russian=True)
 
     for toc_name in ("TableLayout.toc", "campaign.toc", "chat.toc"):
         toc_raw = arch.read(toc_name)
@@ -96,9 +123,11 @@ def build_map(
     unit_costs = lc.build_unit_cost_table(p.unit_costs_json, w3u_raw)
     unit_meta = lc.build_unit_meta_table(p.unit_meta_json, w3u_raw) if p.unit_meta_json.is_file() else None
     patched_lua = lc.patch_war3map_lua(lua_raw.decode("utf-8", "replace"), unit_costs, unit_meta=unit_meta)
+    patched_lua = ru_map.translate_lua(patched_lua, title, aliases=ru_map.bot_names(w3u_raw))
     replacements["war3map.lua"] = patched_lua.encode("utf-8")
 
     additions: dict[str, bytes] = {
+        **map_art(p.data_dir),
         r"war3mapImported\cfperks_compat.toc": p.compat_toc.read_bytes(),
         r"war3mapImported\cfperks_compat.fdf": p.compat_fdf.read_bytes(),
     }
@@ -107,8 +136,9 @@ def build_map(
     dds_converted = 0
     for sk, names in sorted(dds_paths.items()):
         dds_raw = valid_spans[sk]
-        is_fullscreen = any(n.lower() == "fullscreen.dds" for n in names)
-        blp_data = dfmt.convert_dds_to_blp1(dds_raw, resize=(512, 512) if is_fullscreen else None)
+        if all(name[:-4] + ".blp" in additions for name in names):
+            continue
+        blp_data = dfmt.convert_dds_to_blp1(dds_raw)
         for dds_name in names:
             blp_name = dds_name[:-4] + ".blp"
             if arch.find_block_index(blp_name) is None and blp_name not in additions:

@@ -50,7 +50,7 @@ class TestSemVerAndVariants(unittest.TestCase):
         ver = SemVer.parse("1.0.0")
         v = VARIANTS["main"]
         self.assertEqual(v.filename(ver), "CastleFight_Perks_131_v1.0.0.w3x")
-        self.assertEqual(v.title(ver), "Castle Fight: Perks 1.31 v1.0.0")
+        self.assertEqual(v.title(ver), "Castle Fight: Perks 1.31 RU v1.0.0")
         self.assertTrue(is_prunable_map_name("CastleFight_Perks_131_v1.0.0.w3x"))
         self.assertFalse(is_prunable_map_name(BASE_MAP_FILENAME))
         self.assertFalse(is_prunable_map_name("OtherMap.w3x"))
