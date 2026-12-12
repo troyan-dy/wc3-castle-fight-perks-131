@@ -68,9 +68,10 @@ Run live runtime verification inside Warcraft III 1.31.1.
 
 ```powershell
 python tools/live_test_131.py
+python tools/live_test_131.py --custom-settings --screenshots
 ```
 
-Use `--map <path>` to verify a particular build. The probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
+Use `--map <path>` to verify a particular build. The probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--custom-settings` clicks the warmup controls. At the start of the income timer, the probe checks both players' resources, the timer interval, the tax threshold, the win target and the round limit. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
 
 Deploy the verified map to `Documents\Warcraft III\Maps\Download` and archive older builds created by this pipeline.
 
