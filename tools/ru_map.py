@@ -104,4 +104,9 @@ def translate_lua(lua: str, title: str, *, aliases: dict[int, str] | None = None
                 f"(opc,qpc.{field},qpc)",
                 f"(opc,_h.CF131_BotNames[qpc.{rawcode}] or qpc.{field},qpc)",
             )
+            for slot in (267, 272, 275):
+                lua = lua.replace(
+                    f"wig[{slot}]=wig[250].{field}",
+                    f"wig[{slot}]=_h.CF131_BotNames[wig[250].{rawcode}] or wig[250].{field}",
+                )
     return lua

@@ -39,6 +39,28 @@ class RussianObjectTests(unittest.TestCase):
             "[CustomSkin]\r\nMasterFont=Gold\r\n[Errors]\r\nGold=|c00ffdc00Золото|r\r\n",
         )
 
+    def test_perk_tooltips_follow_the_effects_in_v1023(self) -> None:
+        import_wc3mcp_modules()
+        from wc3mcp.formats import objmods
+
+        cases = [
+            (b"A580", b"aub1", ". 20% Shadow Deal chance doubles the gold received.", "15%"),
+            (b"A581", b"aub1", ". 20% Shadow Deal chance doubles the lumber received.", "15%"),
+            (b"B78S", b"fube", "Cannot cast ordinary active spells for 10 seconds.", "12 сек."),
+            (b"Bxxx", b"fube", "Cannot cast ordinary active spells for 10 seconds.", "10 сек."),
+            (b"B608", b"fube", "Insufficient lumber cancels only that spawn", "без бонуса"),
+            (b"B40k", b"fube", "No legendaries on the field yet", "легендарных зданий"),
+            (b"B70a", b"fube", "for each same-type structure you own.", "после первого"),
+        ]
+        for code, field, source, expected in cases:
+            with self.subTest(object_id=code):
+                ability = field == b"aub1"
+                mod = objmods.Mod(field, objmods.STRING, source)
+                entry = objmods.ObjectEntry(b"ANcl" if ability else b"Bblo", code, mods=[mod])
+                om = objmods.ObjectMods(version=2, custom=[entry])
+                ru_objects.translate_objects(om, "w3a" if ability else "w3h")
+                self.assertIn(expected, mod.value)
+
     def test_only_localize_display_fields(self) -> None:
         import_wc3mcp_modules()
         from wc3mcp.formats import objmods

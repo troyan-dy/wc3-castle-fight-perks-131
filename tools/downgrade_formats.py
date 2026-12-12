@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import io
+import math
 import re
 import struct
 from typing import Callable
@@ -522,6 +523,12 @@ def sanitize_objmods_for_131(v2_data: bytes, ext: str, *, russian: bool = False)
     om = objmods.parse(v2_data, levels=levels)
     drop_fields = REFORGED_ONLY_MOD_FIELDS.get(ext, frozenset())
 
+    well_discount = 0.0
+    if ext == "w3a":
+        keeper_passive = next((a for a in om.custom if a.new_id == b"A7ME" and a.base_id == b"AIme"), None)
+        if keeper_passive:
+            well_discount = next(float(m.value) for m in keeper_passive.mods if m.id == b"Ime1")
+
     for entry in om.original + om.custom:
         orig_base = entry.base_id
         if ext == "w3a" and orig_base in REFORGED_W3A_BASE_MAP:
@@ -530,9 +537,14 @@ def sanitize_objmods_for_131(v2_data: bytes, ext: str, *, russian: bool = False)
         for m in entry.mods:
             if m.id in drop_fields:
                 continue
+            if well_discount and entry.new_id in (b"A7H1", b"A85S") and m.id == b"amcs":
+                m.value = math.ceil(int(m.value) * (1 - well_discount))
             if ext == "w3u" and m.id == b"udty" and isinstance(m.value, str) and m.value.lower() == "light":
                 m.value = "small"
             if m.var_type == objmods.STRING and isinstance(m.value, str):
+                if ext == "w3a" and m.id == b"aart":
+                    m.value = m.value.replace("BTNScoutTower.blp", "BTNHumanWatchTower.blp")
+                    m.value = m.value.replace("BTNFlameStrike.blp", "BTNWallOfFire.blp")
                 if ".dds" in m.value.lower():
                     m.value = _DDS_EXT_RE.sub(".blp", m.value)
                 if ".tga" in m.value.lower() and "commandbuttons" in m.value.lower():

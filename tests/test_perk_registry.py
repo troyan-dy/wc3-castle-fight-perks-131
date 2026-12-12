@@ -93,6 +93,7 @@ class PerkRegistryTests(unittest.TestCase):
             function UnitAddAbility(u, id) u[id] = 1 return true end
             function UnitMakeAbilityPermanent() end
             function BlzUnitHideAbility() end
+            UNIT_WEAPON_BF_ATTACKS_ENABLED, UNIT_WEAPON_IF_ATTACK_ATTACK_TYPE = 1, 2
             function BlzGetUnitWeaponBooleanField() return false end
             function BlzGetUnitWeaponIntegerField() return 0 end
             function BlzGetUnitAttackCooldown() return 1 end

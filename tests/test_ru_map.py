@@ -35,6 +35,19 @@ return hb(opc,qpc.mzb,qpc), hb(opc,qpc.fHb,qpc), qpc.fHb'''
         result = LuaRuntime().execute(translate_lua(source, "Test", aliases=aliases))
         self.assertEqual(result, ("Башня", "Ballista", "Баллиста"))
 
+    def test_bot_help_examples_use_english_build_commands(self):
+        source = '''
+local _h = {}
+function hb(esb,fsb,gsb) return fsb end
+local wig = {[250] = {qzb=1, HGb=2, mzb="Пруд рептилий", fHb="Драконья черепаха"}}
+wig[267]=wig[250].mzb
+wig[272]=wig[250].mzb
+wig[275]=wig[250].fHb
+return "bandit build "..wig[267].." -f", wig[272], wig[275], wig[250].mzb'''
+        aliases = {1: "Reptile Pool", 2: "Dragon Turtle"}
+        commands = LuaRuntime().execute(translate_lua(source, "Test", aliases=aliases))
+        self.assertEqual(commands, ("bandit build Reptile Pool -f", "Reptile Pool", "Dragon Turtle", "Пруд рептилий"))
+
     def test_first_is_a_bot_keyword_and_a_translated_race_placement(self):
         first = wurst("first")
         source = f'local lYe={first}\nlocal keywords={{"rescue",{first}}}\nreturn keywords[2],lYe'

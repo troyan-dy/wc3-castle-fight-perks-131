@@ -22,7 +22,11 @@ The [perk guide](PERKS.md) uses 64×64 screenshots of the icons rendered in Warc
 - **Model and texture conversion.** Downgrades non-v800 `MDLX` models (`Storm.mdx` v1100 and `CC_CrystalFreeze.mdx` v1800) to v800, rewrites `.dds` texture references inside `TEXS` chunks to `.blp`, and encodes recovered `.dds` textures into `BLP1`.
 - **Lua 1.31.1 shim.** `tools/lua_compat.py` resolves Blizzard globals after load, supplies missing unit cost and build-time queries, guards weapon-field calls on units without attacks, and emulates frame stacking and queued orders. The zero-sized console frame anchors custom menus while leaving battlefield clicks available. The draft panel stays hidden until voting and perk bans finish.
 
-Warcraft III 1.31.1 lacks `BlzStartUnitAbilityCooldown`. Effects that start, extend or carry over cooldowns through that native can behave differently, including Sworn Marks, Snowveil Fountains, Echo Blink and Siren’s ability swap.
+The 1.31.1 client returns zero for several weapon fields. The shim reads enabled attacks, types and ranges from the map and `data/base_unit_meta_131.json`. Its last three columns come from `Units/UnitWeapons.slk` in build 12164 and contain `atkType2`, `rangeN1` and `rangeN2`. Dice rolls and current attack intervals use the dedicated engine calls.
+
+`tools/range_forms.py` and `data/range_forms.lua` handle range changes. Each earlier wave keeps its range. A player can have up to 16 different Sniper's Burden bonuses active at once for each unit type and tier. All 70 levels are available. When all 16 are occupied, a new distinct bonus and its attack speed penalty are skipped until a group dies. A separate form for every level exceeded the 32-bit client's memory during startup.
+
+For cooldowns started by script, the shim disables the ability until the timer expires. The button can appear disabled without a radial countdown. The Wellspring Keeper's discount is included in the costs of its two spells.
 
 ## Prerequisites
 
@@ -69,9 +73,12 @@ Run live runtime verification inside Warcraft III 1.31.1.
 ```powershell
 python tools/live_test_131.py
 python tools/live_test_131.py --custom-settings --screenshots
+python tools/live_perks_131.py
 ```
 
-Use `--map <path>` to verify a particular build. The probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--custom-settings` clicks the warmup controls. At the start of the income timer, the probe checks both players' resources, the timer interval, the tax threshold, the win target and the round limit. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
+The isolated perk test checks damage, attack intervals, first attack distances, spell costs and cooldowns. Both scripts accept `--map <path>` and run one at a time.
+
+The full match probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--custom-settings` clicks the warmup controls. At the start of the income timer, the probe checks both players' resources, the timer interval, the tax threshold, the win target and the round limit. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
 
 Deploy the verified map to `Documents\Warcraft III\Maps\Download` and archive older builds created by this pipeline.
 
