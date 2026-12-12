@@ -1244,6 +1244,27 @@ end
 """
 
 
+def _add_match_settings(body: str) -> str:
+    # 1.31 drops click callbacks registered inside beginWarmup. Defer until it returns.
+    hooks = {
+        "function NewPerks_RoundLimitBeginWarmupWrapper(...)": "    NewPerks_Defer(0, CF131_ShowSettings)",
+        "    NewPerks_RoundLimitLocked = true": "    CF131_HideSettings()",
+        "        NewPerks_RoundLimitManual = true": "        CF131_RefreshSettings()",
+        "        NewPerks_BestOfNLocked = true": "        CF131_RefreshSettings()",
+    }
+    for anchor, call in hooks.items():
+        if body.count(anchor) != 1:
+            raise ValueError(f"Expected one warmup hook at {anchor!r}")
+        body = body.replace(anchor, f"{anchor}\n{call}")
+
+    crystals = "ETg=PLAYER_STATE_RESOURCE_FOOD_CAP if zcb then TTg=1 else TTg=0 end"
+    if body.count(crystals) != 1:
+        raise ValueError("Expected one starting crystal grant")
+    body = body.replace(crystals, crystals.replace("TTg=1", "TTg=CF131_Crystals"))
+    panel = Path(__file__).resolve().parents[1] / "data" / "match_settings.lua"
+    return body.rstrip("\n") + "\n" + panel.read_text("utf-8")
+
+
 def patch_war3map_lua(
     lua_text: str,
     unit_costs: dict[int, tuple[int, int, int, int]],
@@ -1263,6 +1284,8 @@ def patch_war3map_lua(
     shim = render_compat_shim(unit_costs, unit_meta=unit_meta)
     body = re.sub(r"(?i)\.dds(?=['\"])", ".blp", normalized[anchor_idx:])
     body = _move_ability_preload_to_main(body)
+    if "function NewPerks_RoundLimitBeginWarmupWrapper(...)" in body:
+        body = _add_match_settings(body)
     if "function NewPerks_BanGridShowPlayer(pid)" in body:
         # On 1.31.1 the draft frame sits above the vote and ban buttons.
         local_draft = "if screen.ECc ~= nil and (screen.DCc == nil or GetLocalPlayer() == screen.DCc) then"
