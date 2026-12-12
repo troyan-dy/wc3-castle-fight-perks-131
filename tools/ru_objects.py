@@ -51,6 +51,10 @@ def translate_objects(om: objmods.ObjectMods, ext: str) -> None:
                     entry.mods.append(objmods.Mod(b"unam", objmods.STRING, _CATALOG[name]))
         for mod in entry.mods:
             if mod.id in fields and isinstance(mod.value, str):
+                if mod.id == b"aub1" and entry.new_id in (b"A580", b"A581", b"AMpu"):
+                    mod.value = mod.value.replace("20%", "15%")
+                elif (entry.new_id, mod.id) in ((b"B78S", b"fube"), (b"AMq2", b"aub1")):
+                    mod.value = mod.value.replace("for 10 seconds", "for 12 seconds")
                 mod.value = _translate(mod.value)
                 # Warcraft 1.31 treats ASCII commas as list separators in buff tooltips.
                 if mod.id == b"ftip":
