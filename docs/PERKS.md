@@ -2,7 +2,7 @@
 
 # Все 76 перков
 
-**Perks Edition · 1.3.2 · Warcraft III 1.31.1**
+**Perks Edition · 1.3.3 · Warcraft III 1.31.1**
 
 Нажми `Ctrl+F` и введи русское или английское название перка, например «Меткий выстрел» или Lucky Headshot. Значки взяты из меню выбора перков в Warcraft III 1.31.1.
 

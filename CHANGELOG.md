@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-14
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.3.3/CastleFight_Perks_131_v1.3.3.w3x)** · 67,0 МБ
+
+![Castle Fight · Perks Edition](https://raw.githubusercontent.com/troyan-dy/wc3-castle-fight-perks-131/v1.3.3/docs/media/social-preview.jpg)
+
+Обновили обложку в README и на странице релиза. Экран загрузки с поединком у горящих замков и сине-красный щит в списке карт остались такими же, как в v1.3.2. Баланс и правила игры не менялись.
+
+Скопируй файл `.w3x` в `Документы\Warcraft III\Maps\` и выбери **Castle Fight: Perks 1.31 RU v1.3.3** в игре. Для просмотра старых повторов сохрани предыдущую версию карты.
+
 ## [1.3.2] - 2026-12-14
 
 Обновили оформление карты. На экране загрузки два воина сражаются у горящих замков. В списке карт теперь виден сине-красный щит с короной. Правила игры, баланс и мини-карта остались прежними.
