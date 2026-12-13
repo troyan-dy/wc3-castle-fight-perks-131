@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-14
+
+Обновили оформление карты. На экране загрузки два воина сражаются у горящих замков. В списке карт теперь виден сине-красный щит с короной. Правила игры, баланс и мини-карта остались прежними.
+
 ## [1.3.1] - 2026-12-12
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.3.1/CastleFight_Perks_131_v1.3.1.w3x)** · 67,1 МБ
