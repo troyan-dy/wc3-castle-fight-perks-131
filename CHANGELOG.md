@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-14
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.4.1/CastleFight_Perks_131_v1.4.1.w3x)**
+
+На разминке рядом с ботами из лобби теперь стоит зелёная пометка **(ИИ)**. Надпись «не готов» остаётся только у игроков, которые ещё не нажали **Я готов**.
+
+Чтобы добавить бота, раскройте свободное место в нужной команде и выберите **Компьютер**. Команда `-fill` нужна только для дополнительного заполнения команд на разминке.
+
 ## [1.4.0] - 2026-12-14
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.4.0/CastleFight_Perks_131_v1.4.0.w3x)**

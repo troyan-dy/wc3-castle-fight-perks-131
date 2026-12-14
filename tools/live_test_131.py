@@ -371,6 +371,7 @@ do
         building_picks_clicked = 0,
         perk_picks_clicked = 0,
         chat_fallback_used = false,
+        ai_labels = {},
         round_started_at = nil,
         f5_main = "unset",
         cb_main = "unset",
@@ -531,6 +532,9 @@ do
         local __orig_BlzFrameSetText = BlzFrameSetText
         function BlzFrameSetText(frame, text)
             local s = tostring(text or "")
+            if frame ~= nil then
+                __probe.ai_labels[frame] = s:find("(ИИ)", 1, true) and true or nil
+            end
             if (s == "Я готов" or s == "I'm ready") and __probe.ready_btn == nil then
                 __probe.ready_btn = frame
             elseif (s == "Своя игра" or s == "Custom Mode") and __probe.custom_btn == nil then
@@ -900,6 +904,10 @@ do
                 end
                 __probe.log_evt("t2", snap_forces() .. " sp=" .. tostring(bj_isSinglePlayer))
             elseif elapsed == 3 then
+                __probe.warmup_ai = 0
+                for frame in pairs(__probe.ai_labels) do
+                    if BlzFrameIsVisible(frame) then __probe.warmup_ai = __probe.warmup_ai + 1 end
+                end
                 __probe.warmup_ui = string.format("ready(%s)|custom(%s)",
                     __fmt_frame(__probe.ready_btn), __fmt_frame(__probe.custom_btn))
                 if __probe.custom_btn ~= nil and BlzFrameClick ~= nil then
@@ -1337,6 +1345,7 @@ do
                 Preload("f5_t05=" .. tostring(__probe.f5_t05))
                 Preload("cb_t05=" .. tostring(__probe.cb_t05))
                 Preload("warmup_ui=" .. tostring(__probe.warmup_ui))
+                Preload("warmup_ai=" .. tostring(__probe.warmup_ai))
                 Preload("start_settings=" .. tostring(__probe.start_settings))
                 Preload("ban_ui=" .. tostring(__probe.ban_ui))
                 Preload("vote_draft_panel=" .. tostring(__probe.ban_draft_panels.VOTE))
@@ -1985,6 +1994,7 @@ def verify_lines(
     slots = kv.get("slots", "").split()
     if lobby_bots:
         assert "phase_send_chat.txt" not in phase_times and chat_ui["fallback"] == "false"
+        assert kv.get("warmup_ai") == "3", f"Expected three visible AI labels: {kv.get('warmup_ai')}"
         assert {"0:P/U/W", "1:P/C/W", "6:P/C/E", "8:P/C/E"} <= set(slots), slots
         assert counts["W"] == counts["E"] == "2" and counts["ai"] == "3", counts
     else:
