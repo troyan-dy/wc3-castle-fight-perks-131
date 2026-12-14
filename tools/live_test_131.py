@@ -908,7 +908,7 @@ do
                     __probe.log_evt("t3", "clicked Custom Mode")
                 end
                 __probe.log_evt("t3_pre", snap_forces() .. " BestOfN=" .. tostring(NewPerks_BestOfN))
-                __probe.marker("phase_send_chat.txt")
+                if not {{LOBBY_BOTS}} then __probe.marker("phase_send_chat.txt") end
             elseif elapsed == 4 and {{CUSTOM_SETTINGS}} then
                 BlzFrameClick(CF131_Buttons.custom)
             elseif elapsed == 5 and {{CUSTOM_SETTINGS}} then
@@ -925,9 +925,9 @@ do
                     end
                 else
                     local ecnt = (L5 ~= nil and CountPlayersInForceBJ) and CountPlayersInForceBJ(L5) or 0
-                    __probe.log_evt("t7_post_chat", string.format("%s BestOfN=%s FillDone=%s Mgb=%s",
-                        snap_forces(), tostring(NewPerks_BestOfN), tostring(NewPerks_FillPoolDone), tostring(Mgb ~= nil)))
-                    if ecnt == 0 then
+                    __probe.log_evt("t7_post_chat", string.format("%s BestOfN=%s Mgb=%s",
+                        snap_forces(), tostring(NewPerks_BestOfN), tostring(Mgb ~= nil)))
+                    if ecnt == 0 and not {{LOBBY_BOTS}} then
                         __probe.chat_fallback_used = true
                         if type(uz) == "function" then
                             pcall(uz, Player(0), 1)
@@ -1590,7 +1590,8 @@ end
 
 
 def build_probe_map(
-    built_map: Path, *, warmup_timeout: bool = False, take_shots: bool = False, custom_settings: bool = False
+    built_map: Path, *, warmup_timeout: bool = False, take_shots: bool = False, custom_settings: bool = False,
+    lobby_bots: bool = False,
 ) -> Path:
     arch = ma.MPQArchive.open(built_map)
     lua = arch.read("war3map.lua").decode("utf-8", "replace")
@@ -1605,11 +1606,24 @@ def build_probe_map(
         probed_lua = lua[:w3p_idx] + PRE_W3P_PROBE_LUA.strip() + "\n" + lua[w3p_idx:]
     post_lua = (
         POST_PROBE_LUA.strip()
+        .replace("{{LOBBY_BOTS}}", "true" if lobby_bots else "false")
         .replace("{{CUSTOM_SETTINGS}}", "true" if custom_settings else "false")
         .replace("{{WARMUP_TIMEOUT_MODE}}", "true" if warmup_timeout else "false")
         .replace("{{TAKE_SHOTS}}", "true" if take_shots else "false")
     )
     probed_lua = probed_lua + "\n" + post_lua + "\n"
+    if lobby_bots:
+        probed_lua += """
+do
+    local init = config
+    function config()
+        init()
+        for _, pid in ipairs({1, 6, 8}) do
+            SetPlayerController(Player(pid), MAP_CONTROL_COMPUTER)
+        end
+    end
+end
+"""
     rebuilt = ma.rebuild_w3x_preserving_unknowns(
         arch,
         replacements={"war3map.lua": probed_lua.encode("utf-8")},
@@ -1782,6 +1796,7 @@ def verify_lines(
     diag_only: bool = False,
     warmup_timeout: bool = False,
     custom_settings: bool = False,
+    lobby_bots: bool = False,
 ) -> None:
     timings = _format_timings(phase_times)
     print("=== LIVE WC3 1.31.1 TIMINGS ===")
@@ -1967,7 +1982,13 @@ def verify_lines(
     assert int(p0_built.get("struct_cnt", "0")) >= 1 and int(p0_built.get("match_cnt", "0")) >= 1, (
         f"P0 did not construct drafted building in Round 1: {kv.get('p0_built')}"
     )
-    assert "6:E/C/E" in kv.get("slots", ""), f"Expected East bot P6 as MAP_CONTROL_COMPUTER in slots: {kv.get('slots')}"
+    slots = kv.get("slots", "").split()
+    if lobby_bots:
+        assert "phase_send_chat.txt" not in phase_times and chat_ui["fallback"] == "false"
+        assert {"0:P/U/W", "1:P/C/W", "6:P/C/E", "8:P/C/E"} <= set(slots), slots
+        assert counts["W"] == counts["E"] == "2" and counts["ai"] == "3", counts
+    else:
+        assert "6:E/C/E" in slots, f"Expected East bot P6 outside the reserve: {slots}"
     assert "lzb=true" in kv.get("ai6_diag", ""), f"Expected P6 East AI lzb=true, got: {kv.get('ai6_diag')}"
     p6_built = _parse_kv_fields(kv.get("p6_built", ""))
     assert int(p6_built.get("peak_visible_drafted", "0")) >= 1, (
@@ -2044,6 +2065,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--diag", action="store_true", help="Print baseline telemetry without asserting")
     ap.add_argument("--screenshots", action="store_true", help="Attempt window screenshots")
     ap.add_argument("--custom-settings", action="store_true", help="Choose custom resources and round rules on warmup")
+    ap.add_argument("--lobby-bots", action="store_true", help="Start 2v2 with three computer slots and no -fill")
     ap.add_argument(
         "--warmup-timeout",
         action="store_true",
@@ -2062,6 +2084,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.custom_settings and (args.warmup_timeout or args.unprobed_smoke):
         ap.error("--custom-settings requires the full round probe")
+    if args.lobby_bots and (args.warmup_timeout or args.unprobed_smoke):
+        ap.error("--lobby-bots requires the full round probe")
     mute_sound = not args.with_sound
     built_map = args.map.expanduser().resolve() if args.map else find_built_map("main", paths=_PATHS)
     if not built_map.is_file():
@@ -2076,6 +2100,7 @@ def main(argv: list[str] | None = None) -> int:
         build_probe_map(
             built_map, warmup_timeout=args.warmup_timeout, take_shots=args.screenshots,
             custom_settings=args.custom_settings,
+            lobby_bots=args.lobby_bots,
         )
         lines, shots, new_logs, phase_times = run_live(
             take_shots=args.screenshots,
@@ -2088,6 +2113,7 @@ def main(argv: list[str] | None = None) -> int:
             diag_only=args.diag,
             warmup_timeout=args.warmup_timeout,
             custom_settings=args.custom_settings,
+            lobby_bots=args.lobby_bots,
         )
         if shots:
             print("Saved screenshots:", [str(s) for s in shots])

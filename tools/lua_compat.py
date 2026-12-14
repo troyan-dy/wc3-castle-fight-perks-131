@@ -1359,6 +1359,34 @@ def _use_wellspring_spell_costs(body: str) -> str:
     return body.replace(discount, "")
 
 
+def _allow_lobby_bots(body: str) -> str:
+    voters = "and (ctrl == MAP_CONTROL_USER or ctrl == MAP_CONTROL_COMPUTER) then"
+    start = body.index("function NewPerks_BanBuildActive(controller)")
+    end = body.index("function NewPerks_BanShuffleDeck", start)
+    if body.count(voters, start, end) != 1:
+        raise ValueError("Could not identify NewPerks_BanBuildActive participants")
+    body = body[:start] + body[start:end].replace(voters, "and ctrl == MAP_CONTROL_USER then") + body[end:]
+
+    # vQ reserves only empty slots. Re-adding computers would let -fill reuse active players.
+    tick = '        NewPerks_SchedulerCall(NewPerks_PopulateFillPool,"NewPerks_PopulateFillPool")\n'
+    if body.count(tick) != 1:
+        raise ValueError("Expected one scheduled fill pool update")
+    body = body.replace(tick, "")
+    body, removed = re.subn(
+        r"NewPerks_FillPoolDone = false\nNewPerks_FillPoolAttempts = 0\n"
+        r"function NewPerks_PopulateFillPool\(\).*?\nend\n", "", body, flags=re.DOTALL,
+    )
+    if removed != 1:
+        raise ValueError("Could not isolate NewPerks_PopulateFillPool")
+
+    warning = re.search(
+        r'function bh\(VXb\).*?end (?=_h\[_c\(\d+,"[0-9a-f]+"\)\]=bh function ch:sYb\(\))', body,
+    )
+    if not warning or body.count("function bh(") != 1 or " function " in warning[0]:
+        raise ValueError("Could not isolate CheckForCpuSlots")
+    return body[:warning.start()] + "function bh(VXb) end " + body[warning.end():]
+
+
 def _add_match_settings(body: str) -> str:
     # 1.31 drops click callbacks registered inside beginWarmup. Defer until it returns.
     hooks = {
@@ -1403,6 +1431,8 @@ def patch_war3map_lua(
     body = body.replace(reset, reset + "    if __cf131_resetCooldowns then __cf131_resetCooldowns() end\n", 1)
     if "function NewPerks_WellReady(rec)" in body:
         body = _use_wellspring_spell_costs(body)
+    if "NewPerks_PopulateFillPool" in body:
+        body = _allow_lobby_bots(body)
     if "function NewPerks_RoundLimitBeginWarmupWrapper(...)" in body:
         body = _add_match_settings(body)
     if "function NewPerks_BanGridShowPlayer(pid)" in body:

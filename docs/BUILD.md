@@ -72,11 +72,14 @@ Run live runtime verification inside Warcraft III 1.31.1.
 
 ```powershell
 python tools/live_test_131.py
+python tools/live_test_131.py --lobby-bots
 python tools/live_test_131.py --custom-settings --screenshots
 python tools/live_perks_131.py
 ```
 
 The isolated perk test checks damage, attack intervals, first attack distances, spell costs and cooldowns. Both scripts accept `--map <path>` and run one at a time.
+
+The `--lobby-bots` probe configures one allied computer and two opponents before the map starts. It skips both the chat command and the fallback that adds a bot. It checks the 2v2 roster, the ban vote, draft picks and autonomous construction.
 
 The full match probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--custom-settings` clicks the warmup controls. At the start of the income timer, the probe checks both players' resources, the timer interval, the tax threshold, the win target and the round limit. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
 

@@ -399,6 +399,46 @@ end
         self.assertIn("pcall(SetPlayerController, p, MAP_CONTROL_COMPUTER)", patched)
         self.assertIn('DraftController_DraftController_addPlayer', patched)
 
+    def test_lobby_bots_do_not_block_warmup_or_reenter_the_fill_pool(self) -> None:
+        from lupa.lua53 import LuaRuntime
+
+        path = load_paths().base_map
+        if not path.is_file():
+            self.skipTest("Base map not present")
+        source = ma.MPQArchive.open(path).read("war3map.lua").decode("utf-8", "replace")
+        patched = lc.patch_war3map_lua(source, {})
+        lua = LuaRuntime()
+        lua.execute("""
+            MAP_CONTROL_USER, MAP_CONTROL_COMPUTER = 0, 1
+            PLAYER_SLOT_STATE_PLAYING, PLAYER_SLOT_STATE_EMPTY = 1, 0
+            M5, L5, Edb = {[0]=true, [1]=true}, {[6]=true}, {[7]=true}
+            function Player(id) return id end
+            function GetPlayerController(p) return (p == 1 or p == 6) and 1 or 0 end
+            function GetPlayerSlotState(p) return (p == 0 or p == 6) and 1 or 0 end
+            function IsPlayerInForce(p, force) return force[p] == true end
+            function ForceAddPlayer(force, p) force[p] = true end
+            NewPerks_SchedulerTickCount = 0
+            function NewPerks_SchedulerCall(fn) if fn then fn() end end
+        """)
+        start = patched.index("function NewPerks_InstallCloudchaser()")
+        lua.execute(patched[start:patched.index("function NewPerks_InstallTotemTestCmd()", start)])
+        start = patched.index("function NewPerks_SchedulerTick()")
+        lua.execute(patched[start:patched.index("function NewPerks_InstallScheduler()", start)])
+        lua.execute("NewPerks_SchedulerTick(); NewPerks_SchedulerTick()")
+        self.assertEqual(set(lua.globals().Edb.keys()), {7})
+
+        start = patched.index("function NewPerks_BanBuildActive(controller)")
+        lua.execute(patched[start:patched.index("function NewPerks_BanShuffleDeck", start)])
+        lua.execute("_h = {DraftController_DraftController_getStateFor = function() return {} end}")
+        self.assertEqual(list(lua.eval("NewPerks_BanBuildActive({})").values()), [0])
+
+        decoder = patched[patched.index("--W3P"):patched.index("local _g=setmetatable")]
+        start = patched.index("function bh(VXb)")
+        callback = patched[start:patched.index(" function ch:sYb()", start)]
+        lua.execute(decoder + "local _h, _g = {}, _G\n" + callback + """
+            _h.CallbackSingle_doAfter_CheckForCpuSlots_call_doAfter_CheckForCpuSlots()
+        """)
+
     def test_ui_layout_tail_hook_injection(self) -> None:
         sample = (
             "--[==[\nNOTICE\n]==]\n--W3P\nlocal _g={}\n"
