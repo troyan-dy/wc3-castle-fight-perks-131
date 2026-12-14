@@ -12,7 +12,8 @@ from ru_perks import translate_perks
 
 DESCRIPTION = (
     "Выбирайте здания и один из 76 перков на раунд. Войска атакуют сами. "
-    "Защитите свой замок и разрушьте вражеский! Для дуэли с ботом введите -fill1 до старта. "
+    "Для дуэли займите место на Западе и выберите компьютер на Востоке. "
+    "На разминке можно дополнить команды ботами через -fill1…-fill6. "
     "Castle Fight: Perks Edition v10.23 · castlefightperks.xyz"
 )
 _DATA = Path(__file__).resolve().parents[1] / "data"

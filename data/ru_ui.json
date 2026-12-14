@@ -75,9 +75,6 @@
   "Play Campaign": "Кампания",
   "Custom Mode": "Своя игра",
   "Custom mode selected!": "Выбрана своя игра!",
-  "AI Warning": "Настройка ботов",
-  "You are playing with a computer (Slot ": "Компьютер занимает место (",
-  ")!\nThis breaks AI behavior.\nRestart the map and leave all slots open.\nThen add the -fillX command to your modes,\nwhere X is the amount of players per team.\n\nExample:\nIf you play with 2 humans on one team\n and 0 on the other,\n-fill3 will add 1 AI to your team (making 3)\nand 3 AIs to the other team": ")!\nБоты могут работать неправильно. Перезапустите карту,\nоставьте места открытыми и введите -fillX.\nX задаёт число игроков в каждой команде.\n\nЕсли в одной команде двое, а во второй никого,\nто -fill3 добавит одного бота в первую и трёх во вторую.",
   "The draw vote has expired!": "Время голосования за ничью истекло!",
   "Auto-clear disabled.": "Автоочистка отключена.",
   "Auto-clear enabled. Type -ca again to disable.": "Автоочистка включена. Повторите -ca для отключения.",
@@ -592,5 +589,5 @@
   "|cffe00000 due to faster respawn time (mana)|r": "|cffe00000 из-за более быстрого восстановления маны.|r",
   " has been upgraded to ": " улучшено до ",
   ".\nNon-legendary buildings are now synced to ": ".\nОбычные здания теперь синхронизированы с ",
-  "Error: ultimateBuildings is null! If you want to play against AI, use the -fillX command.": "Чтобы играть против ИИ, добавьте ботов командой -fillX."
+  "Error: ultimateBuildings is null! If you want to play against AI, use the -fillX command.": "Не удалось получить список зданий бота."
 }
