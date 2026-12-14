@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-14
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.4.0/CastleFight_Perks_131_v1.4.0.w3x)**
+
+В лобби откройте свободное место на Западе или Востоке и выберите компьютер. Для дуэли достаточно одного бота в противоположной команде. Команда `-fill` больше не нужна для старта. На разминке её можно использовать, чтобы дополнить команды до нужного размера.
+
+Убрали окно с требованием перезапустить матч. Если в лобби есть компьютеры, голосование за баны теперь проходит среди людей. Команда `-fill` учитывает уже занятые места.
+
 ## [1.3.4] - 2026-12-14
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.3.4/CastleFight_Perks_131_v1.3.4.w3x)**
