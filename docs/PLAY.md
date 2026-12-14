@@ -8,7 +8,7 @@
 
 ## Запуск
 
-1. [Скачай карту v1.4.0 на русском](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.4.0/CastleFight_Perks_131_v1.4.0.w3x).
+1. [Скачай карту v1.4.1 на русском](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.4.1/CastleFight_Perks_131_v1.4.1.w3x).
 2. Скопируй файл в `Документы\Warcraft III\Maps\`. Можно также использовать подпапку `Download`.
 3. В Warcraft III **1.31.1** открой **Один игрок → Сражения** или создай лобби по локальной сети. Выбери **Castle Fight: Perks 1.31 RU**. Если файл лежит в подпапке, сначала открой её.
 4. Займи красный слот на **Западе**. Раскрой свободный слот на **Востоке** и выбери **Компьютер**. Начни игру.
