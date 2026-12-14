@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.3.3/CastleFight_Perks_131_v1.3.3.w3x">Скачать v1.3.3 на русском</a></strong>
+  <strong><a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.3.4/CastleFight_Perks_131_v1.3.4.w3x">Скачать v1.3.4 на русском</a></strong>
   <br>
   <a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.1.7/CastleFight_Perks_131_v1.1.7.w3x">Английская версия v1.1.7</a>
   <br>
@@ -28,7 +28,7 @@
 
 | Экран загрузки | В списке карт |
 | :---: | :---: |
-| [![Поединок у горящих замков](data/loading.webp?v=1a62e216)](data/loading.webp) | [<img src="data/preview.webp?v=b4f06021" width="172" alt="Сине-красный щит с короной">](data/preview.webp) |
+| [![Castle Fight Perks Edition — поединок между замками](data/loading.webp?v=4351dd17)](data/loading.webp) | [<img src="data/preview.webp?v=82fdad7e" width="172" alt="Castle Fight Perks Edition — щит с короной">](data/preview.webp) |
 
 ## Быстрый старт
 

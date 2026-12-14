@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-14
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.3.4/CastleFight_Perks_131_v1.3.4.w3x)**
+
+Теперь полное название **Castle Fight Perks Edition** видно и в списке карт, и на экране загрузки. Обе иллюстрации обновили. Мини-карта в матче, правила и баланс остались прежними.
+
+| Экран загрузки | В списке карт |
+| :---: | :---: |
+| ![Поединок между замками](https://raw.githubusercontent.com/troyan-dy/wc3-castle-fight-perks-131/v1.3.4/data/loading.webp) | <img src="https://raw.githubusercontent.com/troyan-dy/wc3-castle-fight-perks-131/v1.3.4/data/preview.webp" width="172" alt="Щит с короной"> |
+
 ## [1.3.3] - 2026-12-14
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.3.3/CastleFight_Perks_131_v1.3.3.w3x)** · 67,0 МБ
