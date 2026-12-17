@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-17
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.5.1/CastleFight_Perks_131_v1.5.1.w3x)**
+
+В итоговой таблице появился тёмный фон с золотой рамкой. Первые три места отмечены щитами, своё имя каждый игрок видит зелёным.
+
+На разминке панель **Условия матча** видит только красный игрок. Остальным доступны список команд и кнопка **Я готов**. Правила матча действуют для всех.
+
 ## [1.5.0] - 2026-12-17
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.5.0/CastleFight_Perks_131_v1.5.0.w3x)**

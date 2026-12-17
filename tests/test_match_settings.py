@@ -16,7 +16,7 @@ class MatchSettingsTests(unittest.TestCase):
             NewPerks_BestOfN, NewPerks_RoundLimitMinutes = 3, 29
             function NewPerks_ApplyRoundLimit() knb = NewPerks_RoundLimitMinutes end
             function Player(id) return id end
-            function GetLocalPlayer() return 0 end
+            function GetLocalPlayer() return viewer or 0 end
             function GetTriggerPlayer() return sender end
             function BlzGetTriggerFrame() return clicked end
             function GetHandleId(frame) return frame end
@@ -48,6 +48,14 @@ class MatchSettingsTests(unittest.TestCase):
         self.lua.execute("click('gold+'); CF131_HideSettings(); click('default'); CF131_ShowSettings()")
         self.assertEqual(self.lua.execute("return Bcb, CF131_Crystals, CF131_Buttons.custom.parent.visible"),
                          (350, 0, False))
+
+    def test_only_red_sees_the_panel_but_everyone_receives_the_rules(self):
+        for viewer in range(12):
+            with self.subTest(viewer=viewer):
+                self.lua.globals().viewer = viewer
+                self.lua.execute("CF131_ShowSettings(); click('default'); click('custom'); click('gold+')")
+                self.assertEqual(self.lua.execute("return CF131_Buttons.custom.parent.visible, Bcb"),
+                                 (viewer == 0, 350))
 
     def test_default_restores_resources_and_preserves_chat_rules(self):
         self.lua.execute("""
