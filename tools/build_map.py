@@ -16,6 +16,7 @@ import lua_compat as lc
 import mpq_archive as ma
 import ru_map
 from range_forms import add_range_forms
+from river_icons import river_models
 from ru_objects import translate_skin, translate_wts
 from project_config import (
     BASE_MAP_FILENAME,
@@ -133,6 +134,7 @@ def build_map(
     patched_lua = ru_map.translate_lua(patched_lua, title, aliases=ru_map.bot_names(w3u_raw))
     additions: dict[str, bytes] = {
         **map_art(p.data_dir),
+        **river_models(p.data_dir),
         r"war3mapImported\cfperks_compat.toc": p.compat_toc.read_bytes(),
         r"war3mapImported\cfperks_compat.fdf": p.compat_fdf.read_bytes(),
     }

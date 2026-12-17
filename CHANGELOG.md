@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-18
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.6.0/CastleFight_Perks_131_v1.6.0.w3x)**
+
+Под рекой прямо на земле появились значки из драфта. Рядом с именем игрока показан перк, ниже в два ряда расположены десять зданий. Наведите мышь на значок, чтобы прочитать название и описание в подсказке Warcraft III.
+
+Составы обновляются каждый раунд с учётом шафла. Вражеские значки и подсказки открываются по таймеру разведки, если команда не скрыта перком.
+
 ## [1.5.1] - 2026-12-17
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.5.1/CastleFight_Perks_131_v1.5.1.w3x)**

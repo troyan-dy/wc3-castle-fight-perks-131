@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import sys
 
@@ -96,6 +96,15 @@ def verify_map(
                 mdx_dds.append(sk[0])
     assert not mdx_non800, f"Found non-800 MDLX spans in built archive: {mdx_non800}"
     assert not mdx_dds, f"Found .dds texture paths inside MDLX spans: {mdx_dds}"
+    if ver >= SemVer(1, 6, 0):
+        mdx = dfmt._import_wc3mcp_mdx()
+        icons = json.loads((p.data_dir / "river_icons.json").read_text("utf-8"))
+        for icon in icons:
+            name = "River\\" + PureWindowsPath(icon).stem + ".mdx"
+            model = mdx.parse(built.read(name))
+            assert mdx.chunk(model, "TEXS")[0]["path"] == icon, f"Wrong river icon in {name}"
+            if icon.lower().startswith("war3mapimported"):
+                assert built.read(icon), f"Missing imported river icon: {icon}"
 
     preserved_checked = 0
     if src_map.is_file():
