@@ -154,6 +154,42 @@ class TestDeployAndPackage(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "verification enabled"):
                 publish_github(paths=p)
 
+    def test_local_package_installs_verified_map_and_keeps_replays(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p = self._make_fake_repo(root, "1.6.2")
+            maps = root / "Maps" / "Download"
+            maps.mkdir(parents=True)
+            older = maps / VARIANTS["main"].filename("1.6.1")
+            older.write_bytes(b"replay")
+            target = VARIANTS["main"].filename("1.6.2")
+            (root / ".cfperks.local.json").write_text(json.dumps({
+                "wc3_maps_dir": str(maps), "deploy_on_package": True,
+            }), encoding="utf-8")
+            p = load_paths(root, base_map=p.base_map)
+            with (patch("release.build_map", return_value=(p.build_dir / target, {})),
+                  patch("release.verify_all") as verify):
+                for flag in ("skip_build", "skip_verify", "allow_unverified_base"):
+                    package_release(paths=p, **{flag: True})
+                    self.assertFalse((maps / target).exists())
+                verify.side_effect = ValueError("invalid map")
+                with self.assertRaisesRegex(ValueError, "invalid map"):
+                    package_release(paths=p)
+                self.assertFalse((maps / target).exists())
+                verify.side_effect = None
+                folder = package_release(paths=p)
+            self.assertEqual((maps / target).read_bytes(), (folder / target).read_bytes())
+            self.assertEqual(older.read_bytes(), b"replay")
+
+    def test_fresh_checkout_does_not_install_on_package(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._make_fake_repo(Path(tmp))
+            target = VARIANTS["main"].filename("1.0.0")
+            with (patch("release.build_map", return_value=(p.build_dir / target, {})),
+                  patch("release.verify_all")):
+                package_release(paths=p)
+            self.assertFalse((p.wc3_maps_dir / target).exists())
+
     def test_publish_checks_artifacts_and_pushed_tag_before_upload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             p = self._make_fake_repo(Path(tmp))

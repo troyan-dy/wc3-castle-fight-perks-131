@@ -12,6 +12,8 @@ The default build creates **Castle Fight: Perks 1.31 RU**. Edit `data/ru_perk_na
 
 The client displays [loading.webp](../data/loading.webp) at 4:3 through `LoadingScreen.mdx`. The builder packs it as `FullScreen.blp` and exports the [square thumbnail](../data/preview.webp) to `war3mapPreview.tga`. The verifier checks the texture link, decodes both images, and compares the gameplay minimap with the original archive.
 
+For versions after v1.6.1 the builder adds the map version to both images before resizing. Keep the sources unnumbered. Leave room below the title on the thumbnail and in the lower right corner of the loading screen. The label uses the version selected for the build, including any prerelease suffix.
+
 The [perk guide](PERKS.md) uses 64×64 screenshots of the icons rendered in Warcraft III 1.31.1. Each PNG in `docs/media/perks/` uses the perk ID from the draft catalog. The registry test checks the guide against the original map.
 
 ## Compatibility transformations
@@ -94,12 +96,13 @@ The builder creates flat MDX models for the texture paths in `data/river_icons.j
 
 The full match probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--custom-settings` clicks the warmup controls. At the start of the income timer, the probe checks both players' resources, the timer interval, the tax threshold, the win target and the round limit. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
 
-Deploy the verified map to `Documents\Warcraft III\Maps\Download` and archive older builds created by this pipeline.
+Install a verified map in `Documents\Warcraft III\Maps\Download`. Keep previous versions in place for replays.
 
 ```powershell
-python tools/release.py deploy --prune-old --dry-run
-python tools/release.py deploy --prune-old
+python tools/release.py deploy
 ```
+
+To install each local release automatically, set `"deploy_on_package": true` in the ignored `.cfperks.local.json` file. A full `python tools/release.py package` then copies the verified map to `wc3_maps_dir` and checks its SHA-256. Plain builds and packages that skip the build or verification, or allow an unverified base, do not auto-install. The default is off for fresh checkouts and CI.
 
 ## Automatic builds and releases
 
