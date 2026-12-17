@@ -1362,6 +1362,9 @@ def _use_wellspring_spell_costs(body: str) -> str:
 def _allow_lobby_bots(body: str) -> str:
     # The West and East lists and their refresh run before the first round creates AI executors.
     binding = r'_h\[_c\(\d+,"[0-9a-f]+"\)\]'
+    body, count = re.subn(rf"aic\.yic=\({binding}\(bic\)<6\)", "aic.yic=IsPlayerInForce(bic,M5) ", body)
+    if count != 1:
+        raise ValueError("Could not identify the initial AI builder side")
     for player in ("vIc", "YIc", "iAg"):
         label = rf'if ({binding}\(N4\[{binding}\({player}\)\]\))then'
         body, count = re.subn(label, rf"if GetPlayerController({player})==MAP_CONTROL_COMPUTER or \1 then", body)

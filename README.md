@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.6.1/CastleFight_Perks_131_v1.6.1.w3x">Скачать v1.6.1 на русском</a></strong>
+  <strong><a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.6.2/CastleFight_Perks_131_v1.6.2.w3x">Скачать v1.6.2 на русском</a></strong>
   <br>
   <a href="https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.1.7/CastleFight_Perks_131_v1.1.7.w3x">Английская версия v1.1.7</a>
   <br>

@@ -77,6 +77,7 @@ python tools/live_test_131.py
 python tools/live_test_131.py --lobby-bots
 python tools/live_test_131.py --custom-settings --screenshots
 python tools/live_shuffle_131.py --screenshots
+python tools/live_shuffle_131.py --fixed-teams
 python tools/live_shuffle_131.py --uneven
 python tools/live_shuffle_131.py --river --screenshots
 python tools/live_perks_131.py
@@ -86,7 +87,7 @@ The isolated perk test checks damage, attack intervals, first attack distances, 
 
 The `--lobby-bots` probe configures one allied computer and two opponents before the map starts. It skips both the chat command and the fallback that adds a bot. It checks the 2v2 roster, the ban vote, draft picks and autonomous construction.
 
-The shuffle probe plays two accelerated drafts with three lobby bots. It checks builder positions, alliances, shared vision and control. It sets known kill and gold totals before awarding each round to the West, then reads the final table in the client.
+The shuffle probe plays two accelerated drafts with three lobby bots. It checks builder positions, alliances, shared vision and control. In both rounds every bot must start constructing a building from its draft on its own side. The probe also reports attempts to teleport a builder to the enemy base. It sets known kill and gold totals before awarding each round to the West, then reads the final table in the client. Use `--fixed-teams` to repeat the check without swapping sides.
 
 Use `--uneven` for one player against two bots. This checks control of the extra builder and the new teammate's draft and resource rows after the switch.
 
