@@ -147,8 +147,13 @@ do
                 for col = 1, #keys do
                     local key = keys:sub(col,col)
                     local building = assert(chosen[key], "building " .. key)
-                    local desc = assert(hover(x-120+(col-1)*80,-1730-(line-1)*100), "hover " .. key)
-                    assert(desc:find(building.mzb,1,true) and desc:find(building.wFb,1,true), "description " .. key)
+                    local desc = hover(x-120+(col-1)*80,-1730-(line-1)*100)
+                    if key == "Y" and NewPerks_HasPerk(0, "perk_04") then
+                        assert(not desc, "Towerless must leave Y empty")
+                    else
+                        assert(desc and desc:find(building.mzb,1,true) and desc:find(building.wFb,1,true),
+                            "description " .. key)
+                    end
                 end
             end
             assert(not hover(x+40,-1930) and not hover(x+120,-1930), "occupied empty slot")

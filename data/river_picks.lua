@@ -7,7 +7,7 @@ do
         local pid = GetPlayerId(player)
         picks[pid] = picks[pid] or {}
         picks[pid][building.fGb.RDb + 1] = {
-            icon = building.eGb, name = building.mzb, detail = building.wFb,
+            typeId = building.qzb, icon = building.eGb, name = building.mzb, detail = building.wFb,
         }
     end
 
@@ -41,7 +41,7 @@ do
         group.tags[#group.tags+1] = tag
         for i = 0, 10 do
             local item = picks[pid][i]
-            if item then
+            if item and (i == 0 or GetPlayerTechMaxAllowed(Player(pid), item.typeId) ~= 0) then
                 if i == 0 then
                     layIcon(item, x - 96 * scale, y + 96 * scale, 1.25 * scale)
                 else
