@@ -1685,6 +1685,7 @@ def run_live(
     *,
     take_shots: bool = False,
     mute_sound: bool = True,
+    timeout: int = 300,
 ) -> tuple[list[str], list[Path], dict[str, list[str]], dict[str, float]]:
     CMD_DATA.mkdir(parents=True, exist_ok=True)
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
@@ -1717,7 +1718,7 @@ def run_live(
         phase_times: dict[str, float] = {}
         saved_shots: list[Path] = []
         try:
-            while time.monotonic() - t_launch < 300:
+            while time.monotonic() - t_launch < timeout:
                 now = time.monotonic()
                 elapsed = now - t_launch
                 if take_shots and not took_loading and "phase_main_start.txt" in phase_times:
@@ -1767,7 +1768,7 @@ def run_live(
                         last_space = elapsed
                 time.sleep(0.05)
             else:
-                raise TimeoutError("Timed out waiting 300s for cfperks_test\\result.txt")
+                raise TimeoutError(f"Timed out waiting {timeout}s for cfperks_test\\result.txt")
         finally:
             if proc.poll() is None:
                 proc.terminate()
