@@ -97,6 +97,19 @@ class RoundShuffleTests(unittest.TestCase):
                 CF131_PadBoard({jFb=m9[0]}, M5)
                 update()
             end
+            Ahb = {}
+            function addBot(pid)
+                local west = n4[pid] == 0
+                local bot = {Vxb=pid, yic=west, target=west and -3840 or 3840}
+                bot.Wxb = {Gic=bot}
+                shb[pid], N4[pid] = bot, true
+                return bot
+            end
+            function _h.FSM_FSM_changeState(fsm, state)
+                assert(state == Ahb)
+                local ai = fsm.Gic
+                ai.target = ai.yic and -3840 or 3840
+            end
             function check()
                 local used = {}
                 for i, force in ipairs({M5,L5}) do
@@ -149,19 +162,39 @@ class RoundShuffleTests(unittest.TestCase):
     def test_bot_rebuilds_its_search_area_on_each_side_change(self):
         self.lua.execute("""
             setup({0}, {8})
-            Ahb = {}
-            local bot = {Vxb=8, yic=false, target=3840}
-            bot.Wxb = {Gic=bot}
-            shb[8], N4[8] = bot,true
-            function _h.FSM_FSM_changeState(fsm, state)
-                assert(state == Ahb)
-                local ai = fsm.Gic
-                ai.target = ai.yic and -3840 or 3840
-            end
+            local bot = addBot(8)
             CF131_ShuffleTeams()
             assert(M5[8] and bot.target == -3840)
             CF131_ShuffleTeams()
             assert(L5[8] and bot.target == 3840)
+        """)
+
+    def test_five_bots_search_their_own_side_after_two_shuffles(self):
+        self.lua.execute("""
+            setup({0, 1, 2}, {6, 7, 8})
+            for _, pid in ipairs({1, 2, 6, 7, 8}) do addBot(pid) end
+            local draws = {1, 1, 3, 2, 2, 1, 2, 1}
+            function GetRandomInt(low, high)
+                calls = calls + 1
+                local value = draws[calls]
+                assert(value and value >= low and value <= high)
+                return value
+            end
+            local westByShuffle = {
+                {[1]=true, [2]=true, [6]=false, [7]=false, [8]=true},
+                {[1]=false, [2]=false, [6]=true, [7]=true, [8]=true},
+            }
+            for shuffle, westByPid in ipairs(westByShuffle) do
+                CF131_ShuffleTeams()
+                check()
+                assert(L5[0] and M5[8])
+                for pid, west in pairs(westByPid) do
+                    assert(IsPlayerInForce(pid, M5) == west)
+                    local bot = shb[pid]
+                    assert(bot.yic == west and bot.target == (west and -3840 or 3840),
+                        ("bot %d search side after shuffle %d"):format(pid, shuffle))
+                end
+            end
         """)
 
     def test_duel_changes_sides_and_disabled_mode_consumes_no_random_numbers(self):
