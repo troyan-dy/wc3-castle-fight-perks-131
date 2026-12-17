@@ -1,5 +1,6 @@
 do
     CF131_Crystals = 1
+    CF131_Shuffle = 1
     CF131_Buttons = {}
     local minutes = {
         key = "minutes", label = "Раунд, мин", field = "NewPerks_RoundLimitMinutes",
@@ -19,6 +20,8 @@ do
         {key = "wins", label = "Нужно побед", field = "NewPerks_BestOfN", default = 3,
             values = {1, 2, 3, 4, 5, 6}},
         minutes,
+        {key = "shuffle", label = "Шафл команд", field = "CF131_Shuffle", default = 1,
+            values = {1, 2}, names = {"Нет", "Да"}},
     }
     local root, hint
     local mode = "default"
@@ -66,11 +69,11 @@ do
     local function createPanel()
         local ui = BlzGetOriginFrame(ORIGIN_FRAME_GAME_UI, 0)
         root = BlzCreateFrameByType("FRAME", "CF131Settings", ui, "", 0)
-        BlzFrameSetSize(root, 0.180, 0.289)
-        BlzFrameSetAbsPoint(root, FRAMEPOINT_TOPLEFT, 0.008, 0.475)
+        BlzFrameSetSize(root, 0.180, 0.315)
+        BlzFrameSetAbsPoint(root, FRAMEPOINT_TOPLEFT, 0.008, 0.488)
         local backing = BlzCreateFrameByType("BACKDROP", "CF131Backing", root, "", 0)
         BlzFrameSetPoint(backing, FRAMEPOINT_CENTER, root, FRAMEPOINT_CENTER, 0, 0)
-        BlzFrameSetSize(backing, 0.174, 0.283)
+        BlzFrameSetSize(backing, 0.174, 0.309)
         BlzFrameSetTexture(backing, "ReplaceableTextures\\TeamColor\\TeamColor01.blp", 0, true)
         BlzFrameSetVertexColor(backing, BlzConvertColor(255, 18, 24, 30))
         BlzFrameSetAllPoints(BlzCreateFrame("BoxedTextBackgroundTemplate", root, 0, 131), root)
@@ -111,7 +114,7 @@ do
             row.text = text(row.key .. "Value", "", 0.110, y, 0.037)
             row.plus = button(row.key .. "+", "+", 0.147, y, 0.024, function() step(row, 1) end)
         end
-        hint = text("Hint", "", 0.010, 0.266, 0.160)
+        hint = text("Hint", "", 0.010, 0.292, 0.160)
         TriggerAddAction(click, function()
             if GetTriggerPlayer() ~= Player(0) or mode == "locked" or NewPerks_RoundLimitLocked then return end
             local frame = BlzGetTriggerFrame()

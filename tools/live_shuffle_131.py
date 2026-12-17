@@ -1,0 +1,220 @@
+"""Play two 2v2 rounds with lobby bots in WC3 1.31.1 and check the final standings."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from unittest.mock import patch
+
+import live_test_131 as live
+from project_config import file_sha256, find_built_map
+
+
+SHOTS = [
+    ("shot_settings.txt", "cf_shuffle_settings.png"),
+    ("shot_round2.txt", "cf_shuffle_round2.png"),
+    ("shot_stats.txt", "cf_shuffle_stats.png"),
+]
+
+PROBE = r"""
+do
+    local probe, init = __CF_LIVE_PROBE, main
+    local players = {{PLAYERS}}
+    local westSize = #players - 2
+    local configure = config
+    function config()
+        configure()
+        for i = 2, #players do SetPlayerController(Player(players[i]), MAP_CONTROL_COMPUTER) end
+    end
+    local wins, report = {}, {}
+    local elapsed, completed, started, picked, picks = 0, 0, nil, 0, 0
+
+    local function finish(result)
+        PreloadGenClear()
+        PreloadGenStart()
+        for _, line in ipairs(report) do Preload(line) end
+        for _, err in ipairs(probe.errors) do Preload("error " .. err:gsub('[\r\n"]', ' '):sub(1, 180)) end
+        Preload(tostring(result):gsub('[\r\n"]', ' '):sub(1, 180))
+        PreloadGenEnd("cfperks_test\\result.txt")
+    end
+
+    local function inspectRound()
+        local westCount, eastCount = CountPlayersInForceBJ(M5), CountPlayersInForceBJ(L5)
+        report[#report + 1] = string.format("round %d size %dv%d", hcb, westCount, eastCount)
+        assert(westCount == 2 and eastCount == 2, "team sizes with extra builders")
+        local changed, solo = 0, nil
+        for _, pid in ipairs(players) do
+            local player, builder = Player(pid), C9[pid]
+            local west = IsPlayerInForce(player, M5)
+            assert(west ~= IsPlayerInForce(player, L5), "missing or duplicated player " .. pid)
+            assert(builder and GetOwningPlayer(builder) == player and UnitAlive(builder), "builder " .. pid)
+            local x = GetUnitX(builder)
+            report[#report + 1] = string.format("round %d player %d %s x=%.0f", hcb, pid, west and "W" or "E", x)
+            assert(west and x < 0 or not west and x > 0, "wrong base for player " .. pid)
+            if west ~= (pid < 6) then changed = changed + 1 end
+            if west then wins[pid] = (wins[pid] or 0) + 1; solo = pid end
+            for _, id in ipairs(players) do
+                if id ~= pid then
+                    local other = Player(id)
+                    local allied = west == IsPlayerInForce(other, M5)
+                    local pair = pid .. "/" .. id
+                    assert(IsPlayerAlly(player, other) == allied, "alliance " .. pair)
+                    assert(GetPlayerAlliance(player, other, ALLIANCE_SHARED_VISION) == allied, "vision " .. pair)
+                    assert(allied or not GetPlayerAlliance(player, other, ALLIANCE_SHARED_CONTROL), "control " .. pair)
+                end
+            end
+        end
+        assert(changed == (hcb == 1 and 0 or 2), "changed slots " .. changed)
+        if westSize == 1 then
+            local extra = ForcePickRandomPlayer(Cdb[solo])
+            assert(extra and IsPlayerInForce(extra, M5), "missing extra builder")
+            assert(GetPlayerAlliance(extra, Player(solo), ALLIANCE_SHARED_CONTROL), "builder control")
+            assert(not CF131_Stats[GetPlayerId(extra)], "duplicate standings row")
+            Q6[GetPlayerId(extra)] = 0
+        end
+        local board = _h.HashMap_HashMap_get(m9, 0)
+        local grids = NewPerks_BanGetScreen(0).gDc.YCc
+        local get = _h.ArrayList_ArrayList_get
+        local ally = get(board.e1d, 1).ltd
+        if westSize == 1 and hcb == 1 then
+            assert(ally and IsPlayerInForce(Player(ally.jAd), Cdb[0]), "extra builder missing on board")
+        else
+            local player = get(grids, 1).R6c
+            assert(player ~= Player(0) and IsPlayerAlly(Player(0), player), "wrong draft teammate")
+            assert(ally.jAd == GetPlayerId(player), "wrong board teammate")
+        end
+        assert(picks > 0, "no draft picks in round " .. hcb)
+    end
+
+    local function winWest()
+        for _, pid in ipairs(players) do
+            Q6[pid] = 10 * hcb + pid
+        end
+        SetPlayerState(Player(0), PLAYER_STATE_RESOURCE_GOLD, Bcb + 100 * hcb)
+        completed, started, picked, picks = hcb, nil, 0, 0
+        _h.handleTeamVictory(0)
+    end
+
+    local function inspectResults()
+        local panel = BlzGetFrameByName("CF131MatchStats", 0)
+        assert(panel and BlzFrameIsVisible(panel), "standings hidden")
+        local function value(row, col)
+            return tonumber(BlzFrameGetText(BlzGetFrameByName("CF131Stats" .. row .. "_" .. col, 0)))
+        end
+        local expected = {}
+        for _, pid in ipairs(players) do
+            local row = CF131_Stats[pid]
+            report[#report + 1] = string.format("player %d wins=%d rounds=%d kills=%d gold=%d",
+                pid, row.wins, row.rounds, row.kills, row.gold)
+            assert(row.wins == (wins[pid] or 0) and row.rounds == 2, "wrong record " .. pid)
+            assert(row.kills == 30 + 2 * pid, "wrong kills " .. pid)
+            expected[row.kills] = row
+        end
+        if westSize == 2 then assert(CF131_Stats[0].gold == 300, "starting gold or round reset included") end
+        local standings = westSize == 1 and {1, 1, 0} or {2, 1, 1, 0}
+        for i, count in ipairs(standings) do
+            local kills = value(i, 5)
+            local row = expected[kills]
+            assert(row and row.wins == count and value(i, 3) == count and value(i, 4) == 2
+                and value(i, 6) == row.gold, "wrong displayed row " .. i)
+            expected[kills] = nil
+        end
+    end
+
+    local function tick()
+        elapsed = elapsed + 1
+        assert(elapsed < 120, "timeout round=" .. hcb .. " phase=" .. tostring(NewPerks_BanPhase)
+            .. " pick=" .. tostring(Mgb and Mgb.Nrc) .. " completed=" .. completed)
+        if elapsed == 4 then
+            BlzFrameClick(CF131_Buttons.custom)
+        elseif elapsed == 5 then
+            BlzFrameClick(CF131_Buttons["shuffle+"])
+            BlzFrameClick(CF131_Buttons["wins-"])
+        elseif elapsed == 6 then
+            assert(CF131_Shuffle == 2 and NewPerks_BestOfN == 2, "warmup settings")
+            probe.marker("shot_settings.txt")
+            Mgb.Trc, Mgb.Urc = 5, 2
+        elseif elapsed < 8 then
+            return
+        elseif completed == 2 then
+            started = started or elapsed
+            if elapsed == started + 5 then probe.marker("shot_stats.txt") end
+            if elapsed >= started + 7 then
+                assert(NewPerks_MatchEnded and leb, "match still running")
+                inspectResults()
+                return true
+            end
+        elseif dcb and hcb > completed then
+            if not started then
+                started = elapsed
+                inspectRound()
+            elseif elapsed == started + 3 and hcb == 2 then
+                probe.marker("shot_round2.txt")
+            elseif elapsed >= started + 5 then
+                winWest()
+            end
+        elseif Mgb.Xrc ~= nil then
+            BlzFrameClick(probe.ready_btn)
+        elseif NewPerks_BanPhase == "VOTE" then
+            BlzFrameClick(NewPerks_BanVote.skip)
+        elseif NewPerks_BanPhase == "NORMAL" and Mgb.Nrc > 0 and Mgb.Nrc ~= picked then
+            for _, button in ipairs(probe.pick_btns) do
+                if BlzFrameIsVisible(button) then
+                    picked, picks = Mgb.Nrc, picks + 1
+                    BlzFrameClick(button)
+                    break
+                end
+            end
+        end
+    end
+
+    function main()
+        probe.marker("phase_main_start.txt")
+        local ok, err = pcall(init)
+        if not ok then finish(err) return end
+        probe.marker("phase_main_done.txt")
+        local timer = CreateTimer()
+        probe.orig_TimerStart(timer, 1., true, function()
+            if elapsed == 0 then probe.marker("phase_t0.txt") end
+            local success, done = pcall(tick)
+            if not success or done then
+                DestroyTimer(timer)
+                finish(success and "passed" or done)
+            end
+        end)
+    end
+end
+"""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--map", type=Path, help="Built .w3x to check")
+    parser.add_argument("--screenshots", action="store_true")
+    parser.add_argument("--uneven", action="store_true", help="Move the solo player to a two-player team")
+    args = parser.parse_args()
+    source = args.map.expanduser().resolve() if args.map else find_built_map()
+    if source == live.TEST_MAP:
+        parser.error("Choose the built map, the probe path is reserved")
+    print(f"[MAP] {source} SHA-256={file_sha256(source)}")
+    players = "{0, 6, 8}" if args.uneven else "{0, 1, 6, 8}"
+    probe = PROBE.replace("{{PLAYERS}}", players)
+    with patch.object(live, "POST_PROBE_LUA", probe), patch.object(live, "SHOT_MARKERS", SHOTS):
+        live.build_probe_map(source)
+        try:
+            lines, shots, logs, _ = live.run_live(take_shots=args.screenshots)
+            print("\n".join(lines))
+            if logs:
+                print(logs)
+            for path in shots:
+                print(f"[SHOT] {path}")
+            if not lines or lines[-1] != "passed" or any(line.startswith("error ") for line in lines):
+                raise AssertionError("Shuffle or final standings check failed")
+        finally:
+            live.TEST_MAP.unlink(missing_ok=True)
+            live.RESULT_FILE.unlink(missing_ok=True)
+            for marker in live.PHASE_MARKERS + [name for name, _ in SHOTS]:
+                (live.CMD_DATA / marker).unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()

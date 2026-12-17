@@ -1412,8 +1412,65 @@ def _add_match_settings(body: str) -> str:
     if body.count(crystals) != 1:
         raise ValueError("Expected one starting crystal grant")
     body = body.replace(crystals, crystals.replace("TTg=1", "TTg=CF131_Crystals"))
-    panel = Path(__file__).resolve().parents[1] / "data" / "match_settings.lua"
-    return body.rstrip("\n") + "\n" + panel.read_text("utf-8")
+    data = Path(__file__).resolve().parents[1] / "data"
+    scripts = ["match_settings.lua", "round_shuffle.lua", "match_stats.lua"]
+    return "\n".join([body.rstrip("\n"), *((data / name).read_text("utf-8") for name in scripts)])
+
+
+def _reuse_teammate_grid(body: str) -> str:
+    # gu builds one widget per original ally before -fill and the shuffle setting are available.
+    loop = body.index("while true do I5c=N5c")
+    start = body.index("if(not(I5c==r4c.dDc))then", loop)
+    end = body.index("end end O5c=N5c P5c=O5c", start)
+    grid, count = re.subn(
+        r'_h\[_c\(\d+,"[0-9a-f]+"\)\]\(r4c\.e4c,_h\[_c\(\d+,"[0-9a-f]+"\)\]\(t4c,r4c\.d4c\)\)$',
+        " I4c.CF131_frame=_h.TableLayout_TableLayout_createContainer(t4c,r4c.d4c) "
+        "_h.TableLayout_TableLayout_add(r4c.e4c,I4c.CF131_frame) ",
+        body[start:end],
+    )
+    if count != 1:
+        raise ValueError("Could not isolate the ally grid in InfoWindow.create")
+    return (body[:loop] + "function r4c.CF131_addGrid(I5c) " + grid + "end end "
+            + body[loop:start] + "r4c.CF131_addGrid(I5c) " + body[end + len("end "):])
+
+
+def _add_round_results(body: str) -> str:
+    hooks = {
+        "WTg=xcb UTg=wcb": "CF131_StatsBegin(NewPerks_RoundId) WTg=xcb UTg=wcb",
+        "lnf=knf d7[lnf]=0": "CF131_StatsLeave(knf,zeb,mnf) lnf=knf d7[lnf]=0",
+        "LGe=0 dcb=false NGe=Q3": "CF131_StatsEnd(NewPerks_RoundId,nil) LGe=0 dcb=false NGe=Q3",
+        "function fU()if NewPerks_DraftBeginFresh": "function fU()CF131_ShuffleTeams() if NewPerks_DraftBeginFresh",
+        "        if (NewPerks_BestOfN or 1) <= 1 then": (
+            "        CF131_StatsEnd(NewPerks_RoundId, winnerIdx)\n"
+            "        if (NewPerks_BestOfN or 1) <= 1 then\n"
+            "            Deb = 1"
+        ),
+        "function NewPerks_FinalMatchEnd()": (
+            "function NewPerks_FinalMatchEnd()\n"
+            "    xeb = math.max(xeb, 45)\n"
+            "    if not NewPerks_MatchEnded then\n"
+            "        CF131_StatsEnd(NewPerks_RoundId, yeb - 1)\n"
+            "        NewPerks_Defer(3, CF131_ShowStats)\n"
+            "    end"
+        ),
+        "                _showRainbow(_finalTeam, _finalScoreW, _finalScoreE)": "                CF131_ShowStats()",
+        "if teamKey >= 0 and teamKey < 6 then return 0 end": "if teamKey >= 0 and n4[teamKey] == 0 then return 0 end",
+        "local west=GetPlayerId(owner)<6": "local west=IsPlayerInForce(owner,M5)",
+        "return GetPlayerId(player) < 6 and 1 or 2": "return IsPlayerInForce(player,M5) and 1 or 2",
+        "y_c.U6c==z_c": "y_c.jFb.R6c==z_c",
+        "==R_c.U6c": "==R_c.jFb.R6c",
+        "bad=R_c.U6c": "bad=R_c.jFb.R6c",
+        "if(not(k8c.S6c==nil))then": "if k8c.R6c and k8c.S6c then",
+        "(K1d,M1d)end": "(K1d,M1d) CF131_PadBoard(M1d,K1d) end",
+        "H3c=F3c I3c=": "H3c=F3c if G3c==M3 then CF131_GridVisible=F3c end I3c=",
+    }
+    for count in ("vXg", "b2d", "D1d"):
+        hooks[f"0.014*{count}"] = f"0.014*CF131_BoardRows({count})"
+    for anchor, replacement in hooks.items():
+        if body.count(anchor) != 1:
+            raise ValueError(f"Expected one round hook at {anchor!r}")
+        body = body.replace(anchor, replacement)
+    return _reuse_teammate_grid(body)
 
 
 def patch_war3map_lua(
@@ -1443,6 +1500,7 @@ def patch_war3map_lua(
         body = _allow_lobby_bots(body)
     if "function NewPerks_RoundLimitBeginWarmupWrapper(...)" in body:
         body = _add_match_settings(body)
+        body = _add_round_results(body)
     if "function NewPerks_BanGridShowPlayer(pid)" in body:
         # On 1.31.1 the draft frame sits above the vote and ban buttons.
         local_draft = "if screen.ECc ~= nil and (screen.DCc == nil or GetLocalPlayer() == screen.DCc) then"
