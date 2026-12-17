@@ -76,6 +76,7 @@ python tools/live_test_131.py --lobby-bots
 python tools/live_test_131.py --custom-settings --screenshots
 python tools/live_shuffle_131.py --screenshots
 python tools/live_shuffle_131.py --uneven
+python tools/live_shuffle_131.py --river --screenshots
 python tools/live_perks_131.py
 ```
 
@@ -86,6 +87,10 @@ The `--lobby-bots` probe configures one allied computer and two opponents before
 The shuffle probe plays two accelerated drafts with three lobby bots. It checks builder positions, alliances, shared vision and control. It sets known kill and gold totals before awarding each round to the West, then reads the final table in the client.
 
 Use `--uneven` for one player against two bots. This checks control of the extra builder and the new teammate's draft and resource rows after the switch.
+
+Use `--river` to check the world icons through both drafts. The probe moves the camera, passes map coordinates to the hover handler, reads tooltips for a building and a perk, and advances the scouting timer to check enemy visibility.
+
+The builder creates flat MDX models for the texture paths in `data/river_icons.json`. These paths come from the draft building and perk catalogs in Warcraft III 1.31.1. The models reference the game's and map's existing icons. Entries with the same icon share a model.
 
 The full match probe checks the vote and draft, a scripted construction and spell scenario, and autonomous construction by the East bot. `--custom-settings` clicks the warmup controls. At the start of the income timer, the probe checks both players' resources, the timer interval, the tax threshold, the win target and the round limit. `--unprobed-smoke` checks startup and crash logs using the exact built archive.
 

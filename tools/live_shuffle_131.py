@@ -13,6 +13,9 @@ SHOTS = [
     ("shot_settings.txt", "cf_shuffle_settings.png"),
     ("shot_round2.txt", "cf_shuffle_round2.png"),
     ("shot_stats.txt", "cf_shuffle_stats.png"),
+    ("shot_river_building.txt", "cf_river_building.png"),
+    ("shot_river_perk.txt", "cf_river_perk.png"),
+    ("shot_river_all.txt", "cf_river_all.png"),
 ]
 
 PROBE = r"""
@@ -20,6 +23,7 @@ do
     local probe, init = __CF_LIVE_PROBE, main
     local players = {{PLAYERS}}
     local westSize = #players - 2
+    local river = {{RIVER}}
     local configure = config
     function config()
         configure()
@@ -120,9 +124,50 @@ do
         end
     end
 
+    local function inspectRiver(dt)
+        local west = IsPlayerInForce(Player(0), M5)
+        local westX = westSize == 1 and -450 or -675
+        local x, enemyX = west and westX or 225, west and 225 or westX
+        local function hover(px, py)
+            CF131_RiverHover(px, py)
+            local text = BlzGetFrameByName("CF131RiverHint", 0)
+            if text and BlzFrameIsVisible(BlzFrameGetParent(text)) then return BlzFrameGetText(text) end
+        end
+        if dt == 4 then
+            SetCameraPosition(0, -1780)
+        elseif dt == 6 then
+            assert(not hover(enemyX,-1780), "hidden enemy tooltip")
+            local size, get = _h.LinkedList_LinkedList_size, _h.LinkedList_LinkedList_get
+            local chosen
+            for i = 0, size(E3[0])-1 do
+                local b = get(E3[0],i)
+                if b.fGb and b.fGb.RDb == 2 then chosen = b break end
+            end
+            local desc = assert(hover(x,-1780), "building hover")
+            assert(chosen and desc:find(chosen.mzb,1,true) and desc:find(chosen.wFb,1,true), "building description")
+            probe.marker("shot_river_building.txt")
+        elseif dt == 8 then
+            local perk = _h.LinkedList_LinkedList_getLast(A3[0])
+            local desc = assert(hover(x-157.5,-1660), "perk hover")
+            assert(desc:find(perk.uGb,1,true) and desc:find(perk.wGb,1,true), "perk description")
+            probe.marker("shot_river_perk.txt")
+        elseif dt == 10 then
+            f7,h7 = amb-1,59
+        elseif dt == 12 then
+            local concealed = NewPerks_BlackLedgerTeamHas(west and L5 or M5)
+            assert((hover(enemyX,-1780) == nil) == concealed, "enemy reveal")
+            assert(not hover(0,0), "stale tooltip")
+            ClearTextMessages()
+            SetCameraPosition(0,-1780)
+        elseif dt == 13 then
+            probe.marker("shot_river_all.txt")
+            report[#report + 1] = "round " .. hcb .. " terrain hover and reveal passed"
+        end
+    end
+
     local function tick()
         elapsed = elapsed + 1
-        assert(elapsed < 120, "timeout round=" .. hcb .. " phase=" .. tostring(NewPerks_BanPhase)
+        assert(elapsed < 160, "timeout round=" .. hcb .. " phase=" .. tostring(NewPerks_BanPhase)
             .. " pick=" .. tostring(Mgb and Mgb.Nrc) .. " completed=" .. completed)
         if elapsed == 4 then
             BlzFrameClick(CF131_Buttons.custom)
@@ -149,6 +194,8 @@ do
                 inspectRound()
             elseif elapsed == started + 3 and hcb == 2 then
                 probe.marker("shot_round2.txt")
+            elseif river and elapsed < started + 15 then
+                inspectRiver(elapsed - started)
             elseif elapsed >= started + 5 then
                 winWest()
             end
@@ -191,13 +238,14 @@ def main() -> None:
     parser.add_argument("--map", type=Path, help="Built .w3x to check")
     parser.add_argument("--screenshots", action="store_true")
     parser.add_argument("--uneven", action="store_true", help="Move the solo player to a two-player team")
+    parser.add_argument("--river", action="store_true", help="Pan under the river and hover both icon types")
     args = parser.parse_args()
     source = args.map.expanduser().resolve() if args.map else find_built_map()
     if source == live.TEST_MAP:
         parser.error("Choose the built map, the probe path is reserved")
     print(f"[MAP] {source} SHA-256={file_sha256(source)}")
     players = "{0, 6, 8}" if args.uneven else "{0, 1, 6, 8}"
-    probe = PROBE.replace("{{PLAYERS}}", players)
+    probe = PROBE.replace("{{PLAYERS}}", players).replace("{{RIVER}}", str(args.river).lower())
     with patch.object(live, "POST_PROBE_LUA", probe), patch.object(live, "SHOT_MARKERS", SHOTS):
         live.build_probe_map(source)
         try:

@@ -1473,6 +1473,35 @@ def _add_round_results(body: str) -> str:
     return _reuse_teammate_grid(body)
 
 
+def _add_river_picks(body: str) -> str:
+    # MR dispatches the builder roll before drawing the six hard-coded player names.
+    start = body.index("if(Rlf==0)then", body.index("function MR()"))
+    end = body.index(" _h[", body.index("](Qlf,true)end end end end end", start))
+    body = body[:start] + "end end" + body[end:]
+
+    start = body.index("function o0()")
+    end = body.index(" function p0(pHh", start)
+    roll = body[start:end]
+    # Capture the base choices before the upstream script appends their upgrades to E3.
+    for pattern, call, expected in (
+        (r"bHh=lHh (?:aHh|NGh)=\(mHh\.fGb\.RDb\+1\)", "CF131_RiverBuilding(lHh,mHh)", 3),
+        (r"if\(dHh==nil\)then", "CF131_RiverPerk(lHh,dHh)", 2),
+    ):
+        roll, count = re.subn(pattern + r".*?\]\(bHh,true\)end", call + " ", roll)
+        if count != expected:
+            raise ValueError(f"Expected {expected} river labels for {call}, found {count}")
+    body = body[:start] + roll + body[end:]
+    for anchor, replacement in (
+        ("function tN()", "function tN()CF131_RiverTick() "),
+        ("LGe=0 dcb=false NGe=Q3", "CF131_RiverReset() LGe=0 dcb=false NGe=Q3"),
+        ("function NewPerks_FinalMatchEnd()", "function NewPerks_FinalMatchEnd()\n    CF131_RiverReset()"),
+    ):
+        if body.count(anchor) != 1:
+            raise ValueError(f"Expected one river hook at {anchor!r}")
+        body = body.replace(anchor, replacement)
+    return body + "\n" + (Path(__file__).resolve().parents[1] / "data" / "river_picks.lua").read_text("utf-8")
+
+
 def patch_war3map_lua(
     lua_text: str,
     unit_costs: dict[int, tuple[int, int, int, int]],
@@ -1501,6 +1530,7 @@ def patch_war3map_lua(
     if "function NewPerks_RoundLimitBeginWarmupWrapper(...)" in body:
         body = _add_match_settings(body)
         body = _add_round_results(body)
+        body = _add_river_picks(body)
     if "function NewPerks_BanGridShowPlayer(pid)" in body:
         # On 1.31.1 the draft frame sits above the vote and ban buttons.
         local_draft = "if screen.ECc ~= nil and (screen.DCc == nil or GetLocalPlayer() == screen.DCc) then"
