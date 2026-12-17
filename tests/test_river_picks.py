@@ -87,6 +87,19 @@ class RiverPicksTests(unittest.TestCase):
             self.assertIn("Атакует воздушные цели" if i else "Даёт броню", text)
         self.assertIsNone(self.lua.execute("return hover({x=0,y=0})"))
 
+    def test_buildings_match_the_build_menu_and_leave_cancel_slots_empty(self):
+        g = self.lua.globals()
+        for start in (1, 12):
+            perk = g.effects[start]
+            grid = {}
+            for index in range(1, 11):
+                icon = g.effects[start + index]
+                self.assertLess(icon.y, perk.y)
+                grid.setdefault(icon.y, {})[icon.x] = index
+            xs = sorted({x for line in grid.values() for x in line})
+            self.assertEqual([[grid[y].get(x) for x in xs] for y in sorted(grid, reverse=True)],
+                             [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, None, None]])
+
     def test_hidden_enemy_uses_no_tooltip_until_revealed(self):
         self.lua.execute("""
             local enemy=effects[12]

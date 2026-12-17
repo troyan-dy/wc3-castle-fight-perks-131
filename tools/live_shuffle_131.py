@@ -136,26 +136,34 @@ do
         if dt == 4 then
             SetCameraPosition(0, -1780)
         elseif dt == 6 then
-            assert(not hover(enemyX,-1780), "hidden enemy tooltip")
+            assert(not hover(enemyX+40,-1730), "hidden enemy tooltip")
             local size, get = _h.LinkedList_LinkedList_size, _h.LinkedList_LinkedList_get
-            local chosen
+            local chosen = {}
             for i = 0, size(E3[0])-1 do
                 local b = get(E3[0],i)
-                if b.fGb and b.fGb.RDb == 2 then chosen = b break end
+                if b.fGb then chosen[b.fGb.gGb] = b end
             end
-            local desc = assert(hover(x,-1780), "building hover")
-            assert(chosen and desc:find(chosen.mzb,1,true) and desc:find(chosen.wFb,1,true), "building description")
+            for line, keys in ipairs({"QWER","ASDF","YX"}) do
+                for col = 1, #keys do
+                    local key = keys:sub(col,col)
+                    local building = assert(chosen[key], "building " .. key)
+                    local desc = assert(hover(x-120+(col-1)*80,-1730-(line-1)*100), "hover " .. key)
+                    assert(desc:find(building.mzb,1,true) and desc:find(building.wFb,1,true), "description " .. key)
+                end
+            end
+            assert(not hover(x+40,-1930) and not hover(x+120,-1930), "occupied empty slot")
+            hover(x+40,-1730)
             probe.marker("shot_river_building.txt")
         elseif dt == 8 then
             local perk = _h.LinkedList_LinkedList_getLast(A3[0])
-            local desc = assert(hover(x-157.5,-1660), "perk hover")
+            local desc = assert(hover(x-120,-1610), "perk hover")
             assert(desc:find(perk.uGb,1,true) and desc:find(perk.wGb,1,true), "perk description")
             probe.marker("shot_river_perk.txt")
         elseif dt == 10 then
             f7,h7 = amb-1,59
         elseif dt == 12 then
             local concealed = NewPerks_BlackLedgerTeamHas(west and L5 or M5)
-            assert((hover(enemyX,-1780) == nil) == concealed, "enemy reveal")
+            assert((hover(enemyX+40,-1730) == nil) == concealed, "enemy reveal")
             assert(not hover(0,0), "stale tooltip")
             ClearTextMessages()
             SetCameraPosition(0,-1780)

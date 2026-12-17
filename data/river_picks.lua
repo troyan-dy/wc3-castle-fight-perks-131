@@ -27,9 +27,9 @@ do
     end
 
     local function place(group, pid, n, columns, rows)
-        local scale = columns == 3 and 0.9 or (rows == 1 and 1.25 or 1)
+        local scale = rows == 2 and 0.82 or (columns == 3 and 1 or 1.25)
         local x = (n % columns + 0.5) * 900 / columns - (group.force == M5 and 900 or 0)
-        local y = -1780 + (rows == 1 and 0 or 135 - (n // columns) * 270)
+        local y = -1780 + 40 * scale + (rows == 1 and 0 or 150 - (n // columns) * 300)
         local tag = CreateTextTag()
         local color = NewPerks_BanPlayerColors[GetHandleId(GetPlayerColor(Player(pid))) + 1] or {255,255,255}
         local function tint(v) return 100 + math.floor(v * 155 / 255) end
@@ -37,15 +37,16 @@ do
         SetTextTagPermanent(tag, true)
         SetTextTagText(tag, GetPlayerName(Player(pid)), 0.017)
         SetTextTagColor(tag, tint(color[1]), tint(color[2]), tint(color[3]), 255)
-        SetTextTagPos(tag, x - 74 * scale, y + 77 * scale, 16)
+        SetTextTagPos(tag, x - 44 * scale, y + 77 * scale, 16)
         group.tags[#group.tags+1] = tag
         for i = 0, 10 do
             local item = picks[pid][i]
             if item then
                 if i == 0 then
-                    layIcon(item, x - 126 * scale, y + 96 * scale, 1.25 * scale)
+                    layIcon(item, x - 96 * scale, y + 96 * scale, 1.25 * scale)
                 else
-                    layIcon(item, x + ((i-1)%5-2)*64*scale, y - ((i-1)//5)*80*scale, scale)
+                    local column, line = (i - 1) % 4, (i - 1) // 4
+                    layIcon(item, x + (column - 1.5) * 64 * scale, y - line * 80 * scale, scale)
                 end
                 group.items[#group.items+1] = item
             end
