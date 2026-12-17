@@ -72,3 +72,15 @@ class MatchSettingsTests(unittest.TestCase):
         self.assertEqual(self.lua.execute("return wcb, CF131_Crystals"), (60, 10))
         self.lua.execute('for i = 1, 20 do click("income-"); click("crystals-") end')
         self.assertEqual(self.lua.execute("return wcb, CF131_Crystals"), (1, 0))
+
+    def test_shuffle_is_opt_in_and_locks_at_ready(self):
+        shuffle = "return CF131_Shuffle"
+        self.assertEqual(self.lua.execute(shuffle), 1)
+        self.lua.execute("click('shuffle+'); click('custom'); click('shuffle+', 6)")
+        self.assertEqual(self.lua.execute(shuffle), 1)
+        self.lua.execute("click('shuffle+')")
+        self.assertEqual(self.lua.execute(shuffle), 2)
+        self.lua.execute("click('default')")
+        self.assertEqual(self.lua.execute(shuffle), 1)
+        self.lua.execute("click('custom'); click('shuffle+'); CF131_HideSettings(); click('shuffle-')")
+        self.assertEqual(self.lua.execute(shuffle), 2)
