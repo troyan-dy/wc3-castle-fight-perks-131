@@ -143,6 +143,7 @@ class ProjectPaths:
     wc3_maps_dir: Path
     wc3_exe: Path
     wc3_custom_data: Path
+    deploy_on_package: bool = False
 
 
 def _read_local_config(root: Path) -> dict[str, str]:
@@ -225,6 +226,7 @@ def load_paths(
         wc3_maps_dir=resolved_maps_dir,
         wc3_exe=resolved_wc3_exe,
         wc3_custom_data=resolved_custom_data,
+        deploy_on_package=local_cfg.get("deploy_on_package", "").lower() == "true",
     )
 
 

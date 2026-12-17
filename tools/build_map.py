@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import downgrade_formats as dfmt
@@ -34,15 +34,51 @@ from project_config import (
 )
 
 
-def map_art(data_dir: Path) -> dict[str, bytes]:
+LAST_UNSTAMPED_VERSION = SemVer(1, 6, 1)
+
+
+def _draw_version(image: Image.Image, version: SemVer, *, thumbnail: bool) -> None:
+    if version <= LAST_UNSTAMPED_VERSION:
+        return
+    draw = ImageDraw.Draw(image)
+    label = version.tag
+    size = image.width // (11 if thumbnail else 32)
+    max_width = image.width * (0.58 if thumbnail else 0.36)
+    while True:
+        font = ImageFont.load_default(size=size)
+        weight = max(1, size // 32)
+        left, top, right, bottom = draw.textbbox((0, 0), label, font=font, stroke_width=weight)
+        w, h = right - left + size, bottom - top + size // 2
+        if w <= max_width:
+            break
+        if size <= 12:
+            raise ValueError(f"Version label too long for the map artwork: {label}")
+        size -= 1
+
+    x = (image.width - w) // 2 if thumbnail else image.width - w - image.width // 30
+    y = image.height - h - image.height // 24
+    corner = h // 5
+    for inset, color in enumerate(("#100e0d", "#d9b677", "#6f502e", "#191818")):
+        x0, y0 = x + inset * weight, y + inset * weight
+        x1, y1 = x + w - inset * weight, y + h - inset * weight
+        draw.polygon([(x0 + corner, y0), (x1 - corner, y0), (x1, y0 + corner),
+                      (x1, y1 - corner), (x1 - corner, y1), (x0 + corner, y1),
+                      (x0, y1 - corner), (x0, y0 + corner)], fill=color)
+    draw.text((x + size // 2 - left, y + size // 4 - top), label, font=font,
+              fill="#ffe1a0", stroke_width=weight)
+
+
+def map_art(data_dir: Path, version: SemVer) -> dict[str, bytes]:
     blp, _ = import_wc3mcp_modules()
     with Image.open(data_dir / "loading.webp") as source:
+        _draw_version(source, version, thumbnail=False)
         # LoadingScreen.mdx stretches the square texture onto a 4:3 canvas.
         loading = blp.encode(source.resize((1024, 1024), Image.Resampling.LANCZOS))
     with Image.open(data_dir / "afk.webp") as source:
         afk = blp.encode(source)
     preview = io.BytesIO()
     with Image.open(data_dir / "preview.webp") as source:
+        _draw_version(source, version, thumbnail=True)
         source.convert("RGB").resize((256, 256), Image.Resampling.LANCZOS).save(preview, format="TGA")
     art = {"FullScreen.blp": loading, "war3mapPreview.tga": preview.getvalue(), "btn-afk-check.blp": afk}
     for path in sorted((data_dir / "match_ui").glob("*.png")):
@@ -133,7 +169,7 @@ def build_map(
     patched_lua = lc.patch_war3map_lua(lua_raw.decode("utf-8", "replace"), unit_costs, unit_meta=unit_meta)
     patched_lua = ru_map.translate_lua(patched_lua, title, aliases=ru_map.bot_names(w3u_raw))
     additions: dict[str, bytes] = {
-        **map_art(p.data_dir),
+        **map_art(p.data_dir, ver),
         **river_models(p.data_dir),
         r"war3mapImported\cfperks_compat.toc": p.compat_toc.read_bytes(),
         r"war3mapImported\cfperks_compat.fdf": p.compat_fdf.read_bytes(),

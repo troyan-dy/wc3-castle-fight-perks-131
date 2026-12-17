@@ -196,6 +196,7 @@ def deploy_maps(
     prune_old: bool = False,
     delete_old: bool = False,
     verify_before: bool = True,
+    expected_sha256: str | None = None,
     dry_run: bool = False,
     base_map: Path | None = None,
     paths: ProjectPaths | None = None,
@@ -222,6 +223,8 @@ def deploy_maps(
         if os.path.normcase(dest.name) == os.path.normcase(BASE_MAP_FILENAME) or dest.resolve() == base_resolved:
             raise ValueError(f"Refusing to overwrite protected base map: {dest}")
         src_sha = file_sha256(src)
+        if expected_sha256 is not None and src_sha != expected_sha256:
+            raise ValueError(f"Local build differs from the verified package: {src}")
         if dest.is_file() and file_sha256(dest) == src_sha:
             status = "up-to-date"
         elif dry_run:
@@ -381,6 +384,10 @@ def package_release(
             shutil.rmtree(staging_dir, ignore_errors=True)
         raise
 
+    if p.deploy_on_package and manifest["built_and_verified"]:
+        report = deploy_maps(version=str(ver), verify_before=False, expected_sha256=sha, paths=p)
+        action = report["actions"][0]
+        print(f"[DEPLOY] {action['status']}: {action['dest']} (sha256={sha[:12]}...)")
     return release_dir
 
 
