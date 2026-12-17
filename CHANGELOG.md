@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-18
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.6.2/CastleFight_Perks_131_v1.6.2.w3x)**
+
+После шафла боты ищут места для строительства на новой базе. Исправлена попытка телепортироваться на прежнюю половину карты во втором и последующих раундах.
+
+Подсказки зданий под рекой всегда открываются справа внизу. Номер версии виден на превью карты и на экране загрузки.
+
 ## [1.6.1] - 2026-12-18
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.6.1/CastleFight_Perks_131_v1.6.1.w3x)**

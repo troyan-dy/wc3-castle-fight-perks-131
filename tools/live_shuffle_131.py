@@ -24,6 +24,7 @@ do
     local players = {{PLAYERS}}
     local westSize = #players - 2
     local river = {{RIVER}}
+    local shuffle = {{SHUFFLE}}
     local configure = config
     function config()
         configure()
@@ -31,6 +32,58 @@ do
     end
     local wins, report = {}, {}
     local elapsed, completed, started, picked, picks = 0, 0, nil, 0, 0
+    local builds, wrongSide = {}, nil
+
+    local function watchBots()
+        local construction = CreateTrigger()
+        for i = 2, #players do
+            TriggerRegisterPlayerUnitEvent(construction, Player(players[i]), EVENT_PLAYER_UNIT_CONSTRUCT_START, nil)
+        end
+        TriggerAddAction(construction, function()
+            local unit = GetConstructingStructure()
+            if not dcb or hcb <= completed or not unit then return end
+            local p, x = GetOwningPlayer(unit), GetUnitX(unit)
+            local pid = GetPlayerId(p)
+            if (x < 0) ~= IsPlayerInForce(p, M5) then wrongSide = "construction " .. pid end
+            local list = E3[pid]
+            for i = 0, _h.LinkedList_LinkedList_size(list)-1 do
+                local b = _h.LinkedList_LinkedList_get(list,i)
+                if b.qzb == GetUnitTypeId(unit) and builds[pid] ~= hcb then
+                    builds[pid] = hcb
+                    report[#report + 1] = string.format("round %d bot %d built %d at %.0f",hcb,pid,b.qzb,x)
+                end
+            end
+        end)
+        local move = _g.SetUnitPosition
+        _g.SetUnitPosition = function(unit,x,y)
+            if dcb and hcb > completed and not wrongSide then
+                local p = GetOwningPlayer(unit)
+                local pid = GetPlayerId(p)
+                if unit == C9[pid] and N4[pid] and (x < 0) ~= IsPlayerInForce(p, M5) then
+                    wrongSide = string.format("round %d bot %d teleported to %.0f",hcb,pid,x)
+                end
+            end
+            return move(unit,x,y)
+        end
+    end
+
+    local function botsBuilt(dt)
+        local missing = {}
+        for i = 2, #players do
+            local pid = players[i]
+            if builds[pid] ~= hcb then missing[#missing+1] = pid end
+        end
+        if dt >= 35 or wrongSide then
+            for _, pid in ipairs(missing) do
+                local bot = shb[pid]
+                report[#report+1] = string.format("bot %d side=%d AI west=%s target=%.0f",pid,n4[pid],
+                    tostring(bot and bot.yic), bot and bot.Uxb[1] or 0)
+            end
+            assert(not wrongSide, wrongSide)
+            assert(#missing == 0, "no construction by bots " .. table.concat(missing,","))
+        end
+        return #missing == 0
+    end
 
     local function finish(result)
         PreloadGenClear()
@@ -67,7 +120,7 @@ do
                 end
             end
         end
-        assert(changed == (hcb == 1 and 0 or 2), "changed slots " .. changed)
+        assert(changed == (shuffle and hcb == 2 and 2 or 0), "changed slots " .. changed)
         if westSize == 1 then
             local extra = ForcePickRandomPlayer(Cdb[solo])
             assert(extra and IsPlayerInForce(extra, M5), "missing extra builder")
@@ -114,7 +167,7 @@ do
             expected[row.kills] = row
         end
         if westSize == 2 then assert(CF131_Stats[0].gold == 300, "starting gold or round reset included") end
-        local standings = westSize == 1 and {1, 1, 0} or {2, 1, 1, 0}
+        local standings = westSize == 1 and {1, 1, 0} or (shuffle and {2, 1, 1, 0} or {2, 2, 0, 0})
         for i, count in ipairs(standings) do
             local kills = value(i, 5)
             local row = expected[kills]
@@ -180,15 +233,15 @@ do
 
     local function tick()
         elapsed = elapsed + 1
-        assert(elapsed < 160, "timeout round=" .. hcb .. " phase=" .. tostring(NewPerks_BanPhase)
+        assert(elapsed < 230, "timeout round=" .. hcb .. " phase=" .. tostring(NewPerks_BanPhase)
             .. " pick=" .. tostring(Mgb and Mgb.Nrc) .. " completed=" .. completed)
         if elapsed == 4 then
             BlzFrameClick(CF131_Buttons.custom)
         elseif elapsed == 5 then
-            BlzFrameClick(CF131_Buttons["shuffle+"])
+            if shuffle then BlzFrameClick(CF131_Buttons["shuffle+"]) end
             BlzFrameClick(CF131_Buttons["wins-"])
         elseif elapsed == 6 then
-            assert(CF131_Shuffle == 2 and NewPerks_BestOfN == 2, "warmup settings")
+            assert(CF131_Shuffle == (shuffle and 2 or 1) and NewPerks_BestOfN == 2, "warmup settings")
             probe.marker("shot_settings.txt")
             Mgb.Trc, Mgb.Urc = 5, 2
         elseif elapsed < 8 then
@@ -209,7 +262,7 @@ do
                 probe.marker("shot_round2.txt")
             elseif river and elapsed < started + 15 then
                 inspectRiver(elapsed - started)
-            elseif elapsed >= started + 5 then
+            elseif elapsed >= started + 5 and botsBuilt(elapsed - started) then
                 winWest()
             end
         elseif Mgb.Xrc ~= nil then
@@ -231,6 +284,7 @@ do
         probe.marker("phase_main_start.txt")
         local ok, err = pcall(init)
         if not ok then finish(err) return end
+        watchBots()
         probe.marker("phase_main_done.txt")
         local timer = CreateTimer()
         probe.orig_TimerStart(timer, 1., true, function()
@@ -250,7 +304,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--map", type=Path, help="Built .w3x to check")
     parser.add_argument("--screenshots", action="store_true")
-    parser.add_argument("--uneven", action="store_true", help="Move the solo player to a two-player team")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--uneven", action="store_true", help="Move the solo player to a two-player team")
+    mode.add_argument("--fixed-teams", action="store_true", help="Keep the initial teams for both rounds")
     parser.add_argument("--river", action="store_true", help="Pan under the river and hover both icon types")
     args = parser.parse_args()
     source = args.map.expanduser().resolve() if args.map else find_built_map()
@@ -259,6 +315,7 @@ def main() -> None:
     print(f"[MAP] {source} SHA-256={file_sha256(source)}")
     players = "{0, 6, 8}" if args.uneven else "{0, 1, 6, 8}"
     probe = PROBE.replace("{{PLAYERS}}", players).replace("{{RIVER}}", str(args.river).lower())
+    probe = probe.replace("{{SHUFFLE}}", str(not args.fixed_teams).lower())
     with patch.object(live, "POST_PROBE_LUA", probe), patch.object(live, "SHOT_MARKERS", SHOTS):
         live.build_probe_map(source)
         try:

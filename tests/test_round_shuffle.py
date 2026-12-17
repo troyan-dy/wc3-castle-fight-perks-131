@@ -66,6 +66,7 @@ class RoundShuffleTests(unittest.TestCase):
             end
             function setup(west, east)
                 CF131_Shuffle, calls = 2, 0
+                shb, N4 = {}, {}
                 M5, L5, Ecb, n4, teams, allies, messages, Cdb = {}, {}, {}, {}, {}, {}, {}, {}
                 Mgb = {Lrc={[M5]={muc={}}, [L5]={muc={}}}}
                 screens, m9, qbb, Xkb, Ykb = {}, {}, {}, {}, {}
@@ -143,6 +144,24 @@ class RoundShuffleTests(unittest.TestCase):
                 check()
                 assert(not (M5[1] or L5[1] or M5[6] or L5[6]))
             end
+        """)
+
+    def test_bot_rebuilds_its_search_area_on_each_side_change(self):
+        self.lua.execute("""
+            setup({0}, {8})
+            Ahb = {}
+            local bot = {Vxb=8, yic=false, target=3840}
+            bot.Wxb = {Gic=bot}
+            shb[8], N4[8] = bot,true
+            function _h.FSM_FSM_changeState(fsm, state)
+                assert(state == Ahb)
+                local ai = fsm.Gic
+                ai.target = ai.yic and -3840 or 3840
+            end
+            CF131_ShuffleTeams()
+            assert(M5[8] and bot.target == -3840)
+            CF131_ShuffleTeams()
+            assert(L5[8] and bot.target == 3840)
         """)
 
     def test_duel_changes_sides_and_disabled_mode_consumes_no_random_numbers(self):

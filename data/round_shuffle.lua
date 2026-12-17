@@ -146,6 +146,13 @@ do
         _h.updateAlliances()
         for pid = 0, 11 do
             if Cdb[pid] and (IsPlayerInForce(Player(pid), M5) or IsPlayerInForce(Player(pid), L5)) then
+                local bot = shb[pid]
+                local west = n4[pid] == 0
+                if bot and N4[pid] and bot.yic ~= west then
+                    bot.yic = west
+                    -- Entering FindBuilder rebuilds all six placement searches for the new base.
+                    _h.FSM_FSM_changeState(bot.Wxb, Ahb)
+                end
                 refreshTeam(pid, n4[pid])
             end
         end
