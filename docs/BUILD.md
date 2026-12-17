@@ -77,6 +77,7 @@ python tools/live_test_131.py
 python tools/live_test_131.py --lobby-bots
 python tools/live_test_131.py --custom-settings --screenshots
 python tools/live_shuffle_131.py --screenshots
+python tools/live_shuffle_131.py --team-size 3 --rounds 3
 python tools/live_shuffle_131.py --fixed-teams
 python tools/live_shuffle_131.py --uneven
 python tools/live_shuffle_131.py --river --screenshots
@@ -87,7 +88,9 @@ The isolated perk test checks damage, attack intervals, first attack distances, 
 
 The `--lobby-bots` probe configures one allied computer and two opponents before the map starts. It skips both the chat command and the fallback that adds a bot. It checks the 2v2 roster, the ban vote, draft picks and autonomous construction.
 
-The shuffle probe plays two accelerated drafts with three lobby bots. It checks builder positions, alliances, shared vision and control. In both rounds every bot must start constructing a building from its draft on its own side. The probe also reports attempts to teleport a builder to the enemy base. It sets known kill and gold totals before awarding each round to the West, then reads the final table in the client. Use `--fixed-teams` to repeat the check without swapping sides.
+By default, the shuffle probe plays two accelerated drafts with three lobby bots. It checks builder positions, alliances, shared vision and control. Each bot must start a building from its current draft on its own side in every round. A teleport or a build order on the wrong side fails the check even if the engine rejects the order. The probe sets known kill and gold totals before awarding each round to the West, then reads the final table in the client. Use `--fixed-teams` to repeat the check without swapping sides.
+
+Use `--team-size 3 --rounds 3` to play through two consecutive shuffles with five lobby bots. The probe compares each team with the previous round and checks the allies shown in the draft and the resource panel. Each bot starts with 250 gold and 125 lumber and must finish a building from its draft within 60 game seconds. After 30 seconds the probe logs the resources and the chosen building's cost for any bot still waiting. Use `--rounds 4` to test one more shuffle.
 
 Use `--uneven` for one player against two bots. This checks control of the extra builder and the new teammate's draft and resource rows after the switch.
 
