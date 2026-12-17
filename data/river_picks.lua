@@ -75,7 +75,7 @@ do
         end
         cameraX, cameraY = GetCameraTargetPositionX(), GetCameraTargetPositionY()
         zoom = GetCameraField(CAMERA_FIELD_TARGET_DISTANCE)
-        local right = item.x <= cameraX
+        local right = item.typeId ~= nil or item.x <= cameraX
         BlzFrameClearAllPoints(tip)
         BlzFrameSetAbsPoint(tip, right and FRAMEPOINT_BOTTOMRIGHT or FRAMEPOINT_BOTTOMLEFT,
             right and 0.793 or 0.007, 0.158)

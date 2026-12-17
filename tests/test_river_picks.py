@@ -46,6 +46,8 @@ class RiverPicksTests(unittest.TestCase):
                 return parent
             end
             function BlzFrameSetVisible(f,v) f.visible=v end
+            FRAMEPOINT_BOTTOMRIGHT, FRAMEPOINT_BOTTOMLEFT = 8, 6
+            function BlzFrameSetAbsPoint(f,anchor,x,y) f.anchor,f.x,f.y=anchor,x,y end
             function BlzFrameSetText(f,value) f.text=value end
             function BlzFrameGetHeight() return 0.06 end
             function BlzGetTriggerPlayerMouseX() return mx end
@@ -57,7 +59,7 @@ class RiverPicksTests(unittest.TestCase):
                 if tip.visible then return tip.text end
             end
             function GetCameraTargetPositionX() return camera end
-            for _, name in ipairs({'BlzGetOriginFrame','BlzFrameSetAbsPoint','BlzFrameSetSize','BlzFrameClearAllPoints',
+            for _, name in ipairs({'BlzGetOriginFrame','BlzFrameSetSize','BlzFrameClearAllPoints',
                 'BlzFrameSetPoint','BlzFrameSetTextAlignment','CreateTrigger','GetPlayerController',
                 'GetPlayerSlotState','TriggerRegisterPlayerEvent','SetTextTagColor','SetTextTagPermanent',
                 'SetTextTagPos','GetCameraTargetPositionY','GetCameraField'}) do _G[name]=function() end end
@@ -87,6 +89,18 @@ class RiverPicksTests(unittest.TestCase):
             self.assertIn(f"Башня {i-1}" if i else "Щит", text)
             self.assertIn("Атакует воздушные цели" if i else "Даёт броню", text)
         self.assertIsNone(self.lua.execute("return hover({x=0,y=0})"))
+
+    def test_building_hint_stays_on_the_right_on_both_sides_of_the_camera(self):
+        self.lua.execute("tick(1,59)")
+        g = self.lua.globals()
+        for camera in (-800, 0, 800):
+            g.camera = camera
+            for slot in (2, 11, 13, 22):
+                with self.subTest(camera=camera, slot=slot):
+                    self.assertIn("Башня", g.hover(g.effects[slot]))
+                    self.assertEqual(g.tip.anchor, g.FRAMEPOINT_BOTTOMRIGHT)
+                    self.assertAlmostEqual(g.tip.x, 0.793)
+                    self.assertAlmostEqual(g.tip.y, 0.158)
 
     def test_buildings_match_the_build_menu_and_leave_non_building_slots_empty(self):
         g = self.lua.globals()
