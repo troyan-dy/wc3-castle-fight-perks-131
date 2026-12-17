@@ -19,6 +19,7 @@ class RiverPicksTests(unittest.TestCase):
             function Player(id) return id end
             GetPlayerId, GetPlayerColor, GetHandleId = Player, Player, Player
             function GetPlayerName(p) return 'Player ' .. p end
+            function GetPlayerTechMaxAllowed(p, id) return p==0 and id==blocked and 0 or -1 end
             function IsPlayerInForce(p,team) return team[p]==true end
             function GetLocalPlayer() return viewer end
             function GetTriggerPlayer() return sender end
@@ -62,7 +63,7 @@ class RiverPicksTests(unittest.TestCase):
                 'SetTextTagPos','GetCameraTargetPositionY','GetCameraField'}) do _G[name]=function() end end
             function add(pid)
                 for i=9,0,-1 do
-                    CF131_RiverBuilding(pid,{fGb={RDb=i},eGb="folder\\building"..i..".blp",
+                    CF131_RiverBuilding(pid,{qzb=100+i,fGb={RDb=i},eGb="folder\\building"..i..".blp",
                         mzb="Башня "..i,wFb="Атакует воздушные цели"})
                 end
                 CF131_RiverPerk(pid,{vGb="folder\\perk.blp",uGb="Щит",wGb="Даёт броню"})
@@ -86,6 +87,30 @@ class RiverPicksTests(unittest.TestCase):
             self.assertIn(f"Башня {i-1}" if i else "Щит", text)
             self.assertIn("Атакует воздушные цели" if i else "Даёт броню", text)
         self.assertIsNone(self.lua.execute("return hover({x=0,y=0})"))
+
+    def test_buildings_match_the_build_menu_and_leave_non_building_slots_empty(self):
+        g = self.lua.globals()
+        for start in (1, 12):
+            perk = g.effects[start]
+            grid = {}
+            for index in range(1, 11):
+                icon = g.effects[start + index]
+                self.assertLess(icon.y, perk.y)
+                grid.setdefault(icon.y, {})[icon.x] = index
+            xs = sorted({x for line in grid.values() for x in line})
+            self.assertEqual([[grid[y].get(x) for x in xs] for y in sorted(grid, reverse=True)],
+                             [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, None, None]])
+
+    def test_towerless_leaves_a_hole_without_shifting_the_legendary(self):
+        self.lua.execute("""
+            local tower,legend = effects[10],effects[11]
+            CF131_RiverReset()
+            effects,blocked={},108
+            add(0);add(8)
+            tick(0,2)
+            assert(#effects==21 and not hover(tower))
+            assert(hover(legend):find("Башня 9",1,true))
+        """)
 
     def test_hidden_enemy_uses_no_tooltip_until_revealed(self):
         self.lua.execute("""

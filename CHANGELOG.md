@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-18
+
+**[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.6.1/CastleFight_Perks_131_v1.6.1.w3x)**
+
+Значки под рекой повторяют меню строительства. В первом и втором рядах по четыре здания, в нижнем два слева. Если перк «Одинокая башня» блокирует здание, его место остаётся пустым. Перк виден рядом с именем игрока.
+
 ## [1.6.0] - 2026-12-18
 
 **[Скачать русскую карту для Warcraft III 1.31.1](https://github.com/troyan-dy/wc3-castle-fight-perks-131/releases/download/v1.6.0/CastleFight_Perks_131_v1.6.0.w3x)**
