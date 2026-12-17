@@ -44,12 +44,13 @@ class MatchStatsTests(unittest.TestCase):
             BlzCreateFrame = BlzCreateFrameByType
             function BlzFrameSetText(frame, text) frame.text = text end
             function BlzFrameSetVisible(frame, visible) frame.visible = visible end
+            function BlzFrameSetScale(frame, scale) frame.scale = scale end
             function BlzFrameSetPoint(frame, point, parent, anchor, x, y)
-                frame.x, frame.y = x, y
+                frame.x, frame.y = x * (frame.scale or 1), y * (frame.scale or 1)
             end
             for _, name in ipairs({"BlzGetOriginFrame", "BlzFrameSetSize", "BlzFrameSetAbsPoint",
                     "BlzFrameSetAllPoints", "BlzFrameSetTextAlignment",
-                    "BlzFrameSetTexture", "BlzFrameSetVertexColor", "BlzConvertColor"}) do
+                    "BlzFrameSetTexture", "BlzFrameSetTextColor", "BlzConvertColor"}) do
                 _G[name] = function() end
             end
         """)
@@ -61,7 +62,7 @@ class MatchStatsTests(unittest.TestCase):
         for frame in self.lua.globals().frames.values():
             if frame.text and frame.parent.visible:
                 plain = re.sub(r"\|c[\da-fA-F]{8}|\|r", "", frame.text)
-                rows.setdefault(frame.y, []).append((frame.x, plain))
+                rows.setdefault(round(frame.y, 6), []).append((frame.x, plain))
         return [[text for _, text in sorted(row)] for _, row in sorted(rows.items(), reverse=True)]
 
     def test_rounds_follow_players_across_sides_and_count_only_earned_gold(self):
@@ -112,7 +113,7 @@ class MatchStatsTests(unittest.TestCase):
             CF131_ShowStats()
         """)
         table = self.scoreboard()
-        self.assertRegex(table[0][1], r"Запад\s+0\s*:\s*1\s+Восток")
+        self.assertRegex(table[1][0], r"Запад\s+0\s*:\s*1\s+Восток")
         self.assertEqual([row for row in table if row[0].isdigit()], [
             ["1", "Ogre (ИИ)", "1", "1", "18", "1360", "0", "0"],
             ["1", "Luna", "1", "1", "0", "0", "0", "0"],
@@ -131,7 +132,7 @@ class MatchStatsTests(unittest.TestCase):
             CF131_StatsEnd(1, nil)
         """)
         self.assertEqual(self.lua.globals().CF131_Stats[0].gold, 100)
-        self.assertRegex(self.scoreboard()[0][1], r"Запад\s+1\s*:\s*0\s+Восток")
+        self.assertRegex(self.scoreboard()[1][0], r"Запад\s+1\s*:\s*0\s+Восток")
 
     def test_shared_extra_builder_contributes_without_a_duplicate_win_or_row(self):
         self.lua.execute("""
@@ -155,7 +156,7 @@ class MatchStatsTests(unittest.TestCase):
             end
         """)
         table = self.scoreboard()
-        self.assertRegex(table[0][1], r"Запад\s+2\s*:\s*3\s+Восток")
+        self.assertRegex(table[1][0], r"Запад\s+2\s*:\s*3\s+Восток")
         players = [row for row in table if row[0].isdigit()]
         self.assertEqual(len(players), 12)
         self.assertEqual(players[0][:4], ["1", "Игрок 7", "3", "5"])

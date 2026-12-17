@@ -69,12 +69,59 @@ do
         roster = nil
     end
 
-    local function text(name, value, x, y, width, align)
+    local width = 0.682
+    local columns = {
+        {"Место", 0.036, 0.052}, {"Игрок", 0.068, 0.146, TEXT_JUSTIFY_LEFT},
+        {"Победы", 0.242, 0.056}, {"Раунды", 0.311, 0.066}, {"Убийства", 0.385, 0.078},
+        {"Золото", 0.468, 0.082}, {"Бойцы", 0.553, 0.082}, {"Здания", 0.630, 0.065},
+    }
+
+    local function strip(name, texture, top, height)
+        local panel = BlzCreateFrameByType("BACKDROP", "CF131Stats" .. name, root, "", 0)
+        BlzFrameSetSize(panel, width, height)
+        BlzFrameSetPoint(panel, FRAMEPOINT_TOPLEFT, root, FRAMEPOINT_TOPLEFT, 0, -top)
+        BlzFrameSetTexture(panel, texture, 0, true)
+    end
+
+    local function text(name, value, x, y, w, align, scale)
         local frame = BlzCreateFrameByType("TEXT", "CF131Stats" .. name, root, "", 0)
-        BlzFrameSetSize(frame, width, 0.019)
-        BlzFrameSetPoint(frame, FRAMEPOINT_LEFT, root, FRAMEPOINT_TOPLEFT, x, -y)
+        scale = scale or 1
+        BlzFrameSetScale(frame, scale)
+        BlzFrameSetSize(frame, w / scale, 0.017)
+        local anchor = align == TEXT_JUSTIFY_LEFT and FRAMEPOINT_LEFT or FRAMEPOINT_CENTER
+        BlzFrameSetPoint(frame, anchor, root, FRAMEPOINT_TOPLEFT, x / scale, -y / scale)
         BlzFrameSetTextAlignment(frame, TEXT_JUSTIFY_CENTER, align or TEXT_JUSTIFY_CENTER)
         BlzFrameSetText(frame, value)
+        return frame
+    end
+
+    local function header()
+        strip("Header", "CFResultsTop.tga", 0, 0.090)
+        text("Title", "|cffffdf91Итоги матча|r", 0.075, 0.026, 0.195, TEXT_JUSTIFY_LEFT, 1.68)
+        local mode = CF131_Shuffle == 2 and "Шафл команд" or "Постоянные команды"
+        text("Mode", "|cffd6c6a4" .. mode .. "|r", 0.075, 0.050, 0.185, TEXT_JUSTIFY_LEFT, 0.94)
+        text("Score", string.format("|cffff9781Запад|r   |cffffe5a5%d  :  %d|r   |cff97e0a7Восток|r",
+            score[0], score[1]), 0.515, 0.033, 0.195, nil, 1.32)
+        for j, col in ipairs(columns) do
+            text("0_" .. j, "|cffe2c792" .. col[1] .. "|r", col[2], 0.077, col[3], col[4], 0.95)
+        end
+    end
+
+    local function playerRow(row, i, rank, top, height)
+        local style = rank <= 3 and rank or 4 + i % 2
+        strip("Row" .. i, "CFPlace" .. style .. ".tga", top, height)
+        local mine = Player(row.pid) == GetLocalPlayer()
+        local name = (mine and "|cff80f3ac" or "|cfffff6df") .. row.name .. "|r"
+        local values = {rank, name, row.wins, row.rounds, row.kills, row.gold, row.trained, row.buildings}
+        for j, col in ipairs(columns) do
+            local frame = text(i .. "_" .. j, tostring(values[j]), col[2], top + height / 2,
+                col[3], col[4], j <= 3 and 1.12 or 1.04)
+            if j == 6 or j == 3 then
+                BlzFrameSetTextColor(frame, BlzConvertColor(255, 255, 213, 112))
+            elseif j == 4 or j >= 7 then
+                BlzFrameSetTextColor(frame, BlzConvertColor(255, 211, 207, 194))
+            end
+        end
     end
 
     function CF131_ShowStats()
@@ -88,44 +135,26 @@ do
             return a.wins > b.wins
         end)
 
-        local width, height = 0.690, 0.094 + #rows * 0.021
+        local board = m9 and _h.HashMap_HashMap_get(m9, GetPlayerId(GetLocalPlayer()))
+        if board then
+            MultiboardDisplay(board.Y0b, false)
+            BlzFrameSetVisible(board.f1d, false)
+        end
+        local rowHeight = math.min(0.030, 0.282 / #rows)
+        local height = 0.090 + #rows * rowHeight + 0.034
         local ui = BlzGetOriginFrame(ORIGIN_FRAME_GAME_UI, 0)
         root = BlzCreateFrameByType("FRAME", "CF131MatchStats", ui, "", 0)
         BlzFrameSetSize(root, width, height)
-        BlzFrameSetAbsPoint(root, FRAMEPOINT_CENTER, 0.400, 0.345)
-        local backing = BlzCreateFrameByType("BACKDROP", "CF131StatsBacking", root, "", 0)
-        BlzFrameSetPoint(backing, FRAMEPOINT_CENTER, root, FRAMEPOINT_CENTER, 0, 0)
-        BlzFrameSetSize(backing, width - 0.006, height - 0.006)
-        BlzFrameSetTexture(backing, "ReplaceableTextures\\TeamColor\\TeamColor01.blp", 0, true)
-        BlzFrameSetVertexColor(backing, BlzConvertColor(255, 18, 24, 30))
-        BlzFrameSetAllPoints(BlzCreateFrame("BoxedTextBackgroundTemplate", root, 0, 132), root)
-
-        text("Title", "|cffffcc00Итоги матча|r", 0.020, 0.022, 0.180, TEXT_JUSTIFY_LEFT)
-        text("Score", string.format("|cffff8888Запад|r   %d  :  %d   |cff80ff80Восток|r",
-            score[0] or 0, score[1] or 0), 0.350, 0.022, 0.320, TEXT_JUSTIFY_RIGHT)
-        local columns = {
-            {"Место", 0.050}, {"Игрок", 0.168, TEXT_JUSTIFY_LEFT}, {"Побед", 0.055},
-            {"Раундов", 0.065}, {"Убийств", 0.065}, {"Золото", 0.080},
-            {"Обучено бойцов", 0.110}, {"Зданий", 0.061},
-        }
+        BlzFrameSetAbsPoint(root, FRAMEPOINT_CENTER, 0.400, 0.351)
+        header()
         local rank
-        for i = 0, #rows do
-            local row, values = rows[i]
-            if row then
-                if i == 1 or row.wins ~= rows[i - 1].wins then rank = i end
-                local name = row.name
-                if Player(row.pid) == GetLocalPlayer() then name = "|cff80ff80" .. name .. "|r" end
-                values = {rank, name, row.wins, row.rounds, row.kills, row.gold, row.trained, row.buildings}
-            end
-            local x = 0.018
-            for j, column in ipairs(columns) do
-                local value = values and tostring(values[j]) or "|cffffcc00" .. column[1] .. "|r"
-                text(i .. "_" .. j, value, x, 0.049 + i * 0.021, column[2], column[3])
-                x = x + column[2]
-            end
+        for i, row in ipairs(rows) do
+            if i == 1 or row.wins ~= rows[i - 1].wins then rank = i end
+            playerRow(row, i, rank, 0.090 + (i - 1) * rowHeight, rowHeight)
         end
-        text("Note", "|cffc0d8ffЗолото за все раунды без стартового запаса и доли вышедших игроков.|r",
-            0.020, height - 0.020, width - 0.040, TEXT_JUSTIFY_LEFT)
+        strip("Footer", "CFResultsFoot.tga", height - 0.034, 0.034)
+        text("Note", "|cffc9b991Золото без стартового запаса и доли вышедших игроков|r",
+            width / 2, height - 0.019, 0.385, nil, 0.90)
         BlzFrameSetVisible(root, true)
     end
 end

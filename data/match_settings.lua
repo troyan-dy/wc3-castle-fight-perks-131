@@ -49,7 +49,7 @@ do
             BlzFrameSetEnable(row.minus, red and value ~= row.values[1])
             BlzFrameSetEnable(row.plus, red and value ~= row.values[#row.values])
         end
-        BlzFrameSetText(hint, NewPerks_BestOfNLocked and "Серия задана через -rr" or "Выбирает красный игрок")
+        BlzFrameSetText(hint, NewPerks_BestOfNLocked and "Серия задана через -rr" or "Для обеих команд")
     end
 
     local function step(row, delta)
@@ -74,9 +74,7 @@ do
         local backing = BlzCreateFrameByType("BACKDROP", "CF131Backing", root, "", 0)
         BlzFrameSetPoint(backing, FRAMEPOINT_CENTER, root, FRAMEPOINT_CENTER, 0, 0)
         BlzFrameSetSize(backing, 0.174, 0.309)
-        BlzFrameSetTexture(backing, "ReplaceableTextures\\TeamColor\\TeamColor01.blp", 0, true)
-        BlzFrameSetVertexColor(backing, BlzConvertColor(255, 18, 24, 30))
-        BlzFrameSetAllPoints(BlzCreateFrame("BoxedTextBackgroundTemplate", root, 0, 131), root)
+        BlzFrameSetTexture(backing, "CFSettings.tga", 0, true)
         local function text(name, label, x, y, width, align)
             local frame = BlzCreateFrameByType("TEXT", "CF131" .. name, root, "", 0)
             BlzFrameSetSize(frame, width, 0.019)
@@ -129,7 +127,7 @@ do
         if mode == "locked" or NewPerks_RoundLimitLocked then return end
         if not root then createPanel() end
         CF131_RefreshSettings()
-        BlzFrameSetVisible(root, true)
+        BlzFrameSetVisible(root, GetLocalPlayer() == Player(0))
     end
 
     function CF131_HideSettings()

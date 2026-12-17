@@ -176,6 +176,13 @@ def verify_map(
     with Image.open(io.BytesIO(built.read("war3mapPreview.tga"))) as preview:
         assert preview.format == "TGA" and preview.size == (256, 256)
         preview.load()
+    if ver >= SemVer(1, 5, 1):
+        panels = {"CFSettings": (256, 512), "CFResultsTop": (1024, 128), "CFResultsFoot": (1024, 64)}
+        panels.update({f"CFPlace{i}": (1024, 64) for i in range(1, 6)})
+        for name, size in panels.items():
+            with Image.open(io.BytesIO(built.read(name + ".tga"))) as texture:
+                assert texture.format == "TGA" and texture.size == size, f"Bad match UI texture: {name}"
+                texture.load()
     if src_map.is_file():
         assert built.read("war3mapMap.blp") == orig.read("war3mapMap.blp"), "Gameplay minimap changed"
     sample_blp = built.read(r"war3mapImported\BTNCrumblingThrones.blp")

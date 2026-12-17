@@ -43,7 +43,13 @@ def map_art(data_dir: Path) -> dict[str, bytes]:
     preview = io.BytesIO()
     with Image.open(data_dir / "preview.webp") as source:
         source.convert("RGB").resize((256, 256), Image.Resampling.LANCZOS).save(preview, format="TGA")
-    return {"FullScreen.blp": loading, "war3mapPreview.tga": preview.getvalue(), "btn-afk-check.blp": afk}
+    art = {"FullScreen.blp": loading, "war3mapPreview.tga": preview.getvalue(), "btn-afk-check.blp": afk}
+    for path in sorted((data_dir / "match_ui").glob("*.png")):
+        texture = io.BytesIO()
+        with Image.open(path) as source:
+            source.convert("RGBA").save(texture, format="TGA")
+        art[path.stem + ".tga"] = texture.getvalue()
+    return art
 
 
 def build_map(
